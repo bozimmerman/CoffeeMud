@@ -59,7 +59,7 @@ public class Shutdown extends CM1Command
 		try
 		{
 			req.sendMsg(Status.OK,"");
-			com.planet_ink.coffee_mud.application.MUD.globalShutdown(null,true,null);
+			com.planet_ink.coffee_mud.application.MUD.globalShutdown(null,MudHost.ShutdownState.NORMAL_STOP,null);
 			req.close();
 		}
 		catch(final java.io.IOException ioe)

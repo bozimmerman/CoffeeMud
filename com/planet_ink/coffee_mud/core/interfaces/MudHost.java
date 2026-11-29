@@ -50,6 +50,22 @@ public interface MudHost
 	public final static char MAIN_HOST='0';
 
 	/**
+	 * Shutdown states to inform a host how to stop (or whether) during shutdown.
+	 */
+	public static enum ShutdownState
+	{
+		ERROR_STOP(-1),
+		NORMAL_STOP(0),
+		RESTART(0)
+		;
+		public final int exitCode;
+		private ShutdownState(final int exitCode)
+		{
+			this.exitCode=exitCode;
+		}
+	}
+
+	/**
 	 * the hostname of the mud server
 	 * @return hostname or ip address
 	 */
@@ -78,10 +94,10 @@ public interface MudHost
 	/**
 	 * An order to permanently shutdown the entire mud system
 	 * @param S a player session to send status messages to.  May be null.
-	 * @param keepItDown true to shutdown, false to restart
+	 * @param state the shutdown state; error, normal, forced, or restart
 	 * @param externalCommand if keepItDown is false, an external command to execute
 	 */
-	public void shutdown(Session S, boolean keepItDown, String externalCommand);
+	public void shutdown(Session S, ShutdownState state, String externalCommand);
 
 	/**
 	 * Retrieve a string telling the status of mud startup or shutdown

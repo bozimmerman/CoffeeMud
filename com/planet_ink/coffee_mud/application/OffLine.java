@@ -430,7 +430,7 @@ public class OffLine extends Thread implements MudHost
 	}
 
 	@Override
-	public void shutdown(final Session S, final boolean keepItDown, final String externalCommand)
+	public void shutdown(final Session S, final ShutdownState state, final String externalCommand)
 	{
 		interrupt(); // kill the damn archon thread.
 	}

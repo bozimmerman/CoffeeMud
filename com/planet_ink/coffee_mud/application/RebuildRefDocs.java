@@ -102,7 +102,7 @@ public class RebuildRefDocs
 		if(server == null)
 		{
 			Log.errOut("Missing admin web server");
-			MUD.globalShutdown(null, true, null);
+			MUD.globalShutdown(null, MudHost.ShutdownState.NORMAL_STOP, null);
 		}
 		else
 		new CWThread(new ThreadGroup("0-MUD"),server.getConfig(), new Runnable() {
@@ -128,7 +128,7 @@ public class RebuildRefDocs
 				}
 
 				Log.errOut("Shutting Down");
-				MUD.globalShutdown(null, true, null);
+				MUD.globalShutdown(null, MudHost.ShutdownState.NORMAL_STOP, null);
 			}
 		},"RBRefDocs").start();
 	}

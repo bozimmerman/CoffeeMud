@@ -581,9 +581,9 @@ public class MUD extends Thread implements MudHost
 	}
 
 	@Override
-	public void shutdown(final Session S, final boolean keepItDown, final String externalCommand)
+	public void shutdown(final Session S, final ShutdownState state, final String externalCommand)
 	{
-		globalShutdown(S,keepItDown,externalCommand);
+		globalShutdown(S,state,externalCommand);
 		interrupt(); // kill the damn archon thread.
 	}
 
@@ -592,7 +592,7 @@ public class MUD extends Thread implements MudHost
 	 */
 	public static void defaultShutdown()
 	{
-		globalShutdown(null,true,null);
+		globalShutdown(null,MudHost.ShutdownState.NORMAL_STOP,null);
 	}
 
 	/**
@@ -663,12 +663,13 @@ public class MUD extends Thread implements MudHost
 	 * libraries in an appropriate order.
 	 *
 	 * @param S the session to report progress to, or null
-	 * @param keepItDown true to keep the mud down, false to restart
+	 * @param state type of shutdown: error, normal, forced, or restart
 	 * @param externalCommand an external command to run if restarting, or null
 	 */
-	public static void globalShutdown(final Session S, final boolean keepItDown, final String externalCommand)
+	public static void globalShutdown(final Session S, final ShutdownState state, final String externalCommand)
 	{
 		CMProps.setAllStates(CMProps.HostState.SHUTTINGDOWN);
+		final boolean isRestart = state == MudHost.ShutdownState.RESTART;
 		bootSync.set(false);
 		final AtomicLong shutdownStateTime = new AtomicLong(System.currentTimeMillis());
 		final Thread currentShutdownThread=Thread.currentThread();
@@ -785,7 +786,7 @@ public class MUD extends Thread implements MudHost
 			shutdownMemReport("Saves");
 
 		shutdownStateTime.set(System.currentTimeMillis());
-		CMProps.setUpAllLowVar(CMProps.Str.MUDSTATUS,"Shutting down" + (keepItDown? "..." : " and restarting..."));
+		CMProps.setUpAllLowVar(CMProps.Str.MUDSTATUS,"Shutting down" + (!isRestart? "..." : " and restarting..."));
 		Log.sysOut(Thread.currentThread().getName(),"Notifying all objects of shutdown...");
 		if(S!=null)
 			S.print(CMLib.lang().L("Notifying all objects of shutdown..."));
@@ -1004,15 +1005,15 @@ public class MUD extends Thread implements MudHost
 			Log.errOut(ex);
 		}
 		if(debugMem) shutdownMemReport("Java Classes");
-		CMProps.setUpAllLowVar(CMProps.Str.MUDSTATUS,"Shutting down" + (keepItDown? "..." : " and restarting..."));
+		CMProps.setUpAllLowVar(CMProps.Str.MUDSTATUS,"Shutting down" + (!isRestart? "..." : " and restarting..."));
 
 		checkedSleep(500);
 		Log.sysOut(Thread.currentThread().getName(),"CoffeeMud shutdown complete.");
 		if(S!=null)
 			S.println(CMLib.lang().L("CoffeeMud shutdown complete."));
-		bringDown=keepItDown;
+		bringDown=!isRestart;
 		serviceEngine.resumeAll();
-		if(!keepItDown)
+		if(isRestart)
 		{
 			if(S!=null)
 				S.println(CMLib.lang().L("Restarting..."));
@@ -1043,9 +1044,11 @@ public class MUD extends Thread implements MudHost
 		shutdownStateTime.set(0);
 		CMLib.hosts().clear();
 		CMSecurity.unloadAll();
-		if(keepItDown)
+		if(!isRestart)
 			CMProps.setAllStates(CMProps.HostState.STOPPED);
 		Log.debugOut("Final Used memory = "+(Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()));
+		Log.sysOut("CoffeeMud Exit Code "+state.exitCode);
+		System.exit(state.exitCode);
 	}
 
 	/**
@@ -2226,7 +2229,7 @@ public class MUD extends Thread implements MudHost
 							if(!CMProps.isState(CMProps.HostState.SHUTTINGDOWN))
 							{
 								ServiceEngine.panicDumpAllThreads();
-								MUD.globalShutdown(null,true,null);
+								MUD.globalShutdown(null,MudHost.ShutdownState.NORMAL_STOP,null);
 							}
 						}
 					};
