@@ -1047,8 +1047,11 @@ public class MUD extends Thread implements MudHost
 		if(!isRestart)
 			CMProps.setAllStates(CMProps.HostState.STOPPED);
 		Log.debugOut("Final Used memory = "+(Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()));
-		Log.sysOut("CoffeeMud Exit Code "+state.exitCode);
-		System.exit(state.exitCode);
+		if(state != ShutdownState.RESTART)
+		{
+			Log.sysOut("CoffeeMud Exit Code "+state.exitCode);
+			System.exit(state.exitCode);
+		}
 	}
 
 	/**
