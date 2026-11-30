@@ -446,6 +446,8 @@ public class CoffeeMaker extends StdLibrary implements GenericBuilder
 
 	protected String getPlayerExtraInventory(final MOB M)
 	{
+		if((M==null)||(M.playerStats()==null))
+			return "";
 		final StringBuilder itemstr=new StringBuilder("");
 		final ItemCollection coll=M.playerStats().getExtItems();
 		final List<Item> finalCollection=new LinkedList<Item>();
@@ -4929,7 +4931,6 @@ public class CoffeeMaker extends StdLibrary implements GenericBuilder
 	}
 
 	@Override
-
 	public String getPlayerTransferXML(final MOB mob)
 	{
 		if(mob == null)
@@ -4938,7 +4939,27 @@ public class CoffeeMaker extends StdLibrary implements GenericBuilder
 		final Set<String> files = new HashSet<String>();
 		final StringBuilder rawXml = new StringBuilder("<PLAYERS>");
 		rawXml.append("<PLAYER>");
-		rawXml.append(getPlayerXML(mob, custom, files));
+		rawXml.append(getPlayerXML(mob, false, false, custom, files));
+		if(mob.riding() != null)
+			rawXml.append(CMLib.xml().convertXMLtoTag("RIDING", mob.riding().Name()));
+		if(mob instanceof Rideable)
+		{
+			final Rideable rideBasis = (Rideable)mob;
+			for(int r=0;r<rideBasis.numRiders();r++)
+			{
+				final Rider rider = rideBasis.fetchRider(r);
+				if(rider != null)
+					rawXml.append(CMLib.xml().convertXMLtoTag("RIDER", rider.Name()));
+			}
+		}
+		final StringBuilder fols = new StringBuilder("");
+		for(int f=0;f<mob.numFollowers();f++)
+		{
+			final MOB folM = mob.fetchFollower(f);
+			if(folM != null)
+				fols.append(CMLib.xml().convertXMLtoTag("FOLLOWER", folM.Name()));
+		}
+		rawXml.append(CMLib.xml().convertXMLtoTag("FOLLOWERS", fols.toString()));
 		rawXml.append("</PLAYER>");
 		rawXml.append("</PLAYERS>");
 		rawXml.append(getExtraCustomXML(custom, files));
@@ -4947,6 +4968,12 @@ public class CoffeeMaker extends StdLibrary implements GenericBuilder
 	
 	@Override
 	public String getPlayerXML(final MOB mob, final Set<CMObject> custom, final Set<String> files)
+	{
+		return getPlayerXML(mob,true,true,custom,files);
+	}
+
+	protected String getPlayerXML(final MOB mob, final boolean inclFollowers, final boolean inclExtItems, 
+								  final Set<CMObject> custom, final Set<String> files)
 	{
 		if(mob==null)
 			return "";
@@ -5034,26 +5061,30 @@ public class CoffeeMaker extends StdLibrary implements GenericBuilder
 
 		str.append(getGenMobInventoryXML(mob));
 
-		str.append(getPlayerExtraInventory(mob));
+		if(inclExtItems)
+			str.append(getPlayerExtraInventory(mob));
 
 		str.append(getFactionXML(mob, null));
 
-		final StringBuilder fols=new StringBuilder("");
-		for(int f=0;f<mob.numFollowers();f++)
+		if(inclFollowers)
 		{
-			final MOB thisMOB=mob.fetchFollower(f);
-			possibleAddElectronicsManufacturers(thisMOB, custom);
-			if((thisMOB!=null)&&(thisMOB.isMonster())&&(!thisMOB.isPossessing()))
+			final StringBuilder fols=new StringBuilder("");
+			for(int f=0;f<mob.numFollowers();f++)
 			{
-				fols.append("<FOLLOWER>");
-				fols.append(CMLib.xml().convertXMLtoTag("FCLAS",CMClass.classID(thisMOB)));
-				fols.append(CMLib.xml().convertXMLtoTag("FTEXT",thisMOB.text()));
-				fols.append(CMLib.xml().convertXMLtoTag("FLEVL",thisMOB.basePhyStats().level()));
-				fols.append(CMLib.xml().convertXMLtoTag("FABLE",thisMOB.basePhyStats().ability()));
-				fols.append("</FOLLOWER>");
+				final MOB thisMOB=mob.fetchFollower(f);
+				possibleAddElectronicsManufacturers(thisMOB, custom);
+				if((thisMOB!=null)&&(thisMOB.isMonster())&&(!thisMOB.isPossessing()))
+				{
+					fols.append("<FOLLOWER>");
+					fols.append(CMLib.xml().convertXMLtoTag("FCLAS",CMClass.classID(thisMOB)));
+					fols.append(CMLib.xml().convertXMLtoTag("FTEXT",thisMOB.text()));
+					fols.append(CMLib.xml().convertXMLtoTag("FLEVL",thisMOB.basePhyStats().level()));
+					fols.append(CMLib.xml().convertXMLtoTag("FABLE",thisMOB.basePhyStats().ability()));
+					fols.append("</FOLLOWER>");
+				}
 			}
+			str.append(CMLib.xml().convertXMLtoTag("FOLLOWERS",fols.toString()));
 		}
-		str.append(CMLib.xml().convertXMLtoTag("FOLLOWERS",fols.toString()));
 
 		possiblyAddCustomRace(mob, custom);
 		possiblyAddCustomClass(mob, custom);
@@ -5171,6 +5202,8 @@ public class CoffeeMaker extends StdLibrary implements GenericBuilder
 					if((!fblk.tag().equalsIgnoreCase("FOLLOWER"))||(fblk.contents()==null))
 						return unpackErr("PFols","??"+fblk.tag());
 					final String mobClass=fblk.getValFromPieces("FCLAS");
+					if(mobClass.length()==0)
+						continue;
 					final MOB newFollower=CMClass.getMOB(mobClass);
 					if(newFollower==null)
 						return unpackErr("PFols","null 'iClass': "+mobClass);
