@@ -109,7 +109,7 @@ public class Validmisctext extends StdTest
 					cb.callBack();
 					return null;
 				}
-				printArg(new Object[]{args[0]});
+				printArg(args==null?new Object[0]:new Object[]{args[0]});
 				if((args.length >= 2)&&(args[1] instanceof String))
 					return args[1];
 				return "";
