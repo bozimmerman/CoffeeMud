@@ -81,7 +81,7 @@ public class Dance_Tarantella extends Dance
 
 		if((++ticks)>=(15-getXLEVELLevel(invoker())))
 		{
-			final List<Ability> offenders=CMLib.flags().flaggedAffects(mob,Ability.ACODE_POISON);
+			final List<Ability> offenders=CMLib.flags().domainAffects(mob,Ability.ACODE_POISON);
 			if(offenders!=null)
 				for(int a=0;a<offenders.size();a++)
 					offenders.get(a).unInvoke();
