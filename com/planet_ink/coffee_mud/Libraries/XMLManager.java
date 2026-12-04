@@ -695,6 +695,25 @@ public class XMLManager extends StdLibrary implements XMLLibrary
 
 	/**
 	 * Return the outer wrapper and contents of an XML tag &lt;TNAME&gt;Data&lt;/TNAME&gt;
+	 * Also add an attribute and v alue
+	 *
+  	 * Usage: Data+=XMLoTag("MODELOBJECTONE",VA.ModelObjectOne);
+	 * @param TName Tag name to use
+	 * @param Data the data to embed
+	 * @param attrib the attrib to add
+	 * @param attribValue the attrib value
+	 * @return String Information corresponding to the tname
+	 */
+	@Override
+	public String createXMLAttribValue(final String TName, final String Data, final String attrib, final String attribValue)
+	{
+		if((Data==null)||(Data.length()==0))
+			return "<"+TName+" "+attrib+"\""+attribValue+"\"/>";
+		return "<"+TName+" "+attrib+"\""+attribValue+"\">"+Data+"</"+TName+">";
+	}
+
+	/**
+	 * Return the outer wrapper and contents of an XML tag &lt;TNAME&gt;Data&lt;/TNAME&gt;
 	 *
   	 * Usage: Data+=XMLoTag("MODELOBJECTONE",VA.ModelObjectOne);
 	 * @param TName Tag name to use

@@ -42,6 +42,7 @@ public interface XMLLibrary extends CMLibrary
 	 * @return String Information corresponding to the tname
 	 */
 	public String convertXMLtoTag(String TName, String Data);
+
 	/**
 	 * Return the outer wrapper and contents of an XML tag &lt;TNAME&gt;Data&lt;/TNAME&gt;
 	 *
@@ -51,6 +52,7 @@ public interface XMLLibrary extends CMLibrary
 	 * @return String Information corresponding to the tname
 	 */
 	public String convertXMLtoTag(String TName, int Data);
+
 	/**
 	 * Return the outer wrapper and contents of an XML tag &lt;TNAME&gt;Data&lt;/TNAME&gt;
 	 *
@@ -60,6 +62,7 @@ public interface XMLLibrary extends CMLibrary
 	 * @return String Information corresponding to the tname
 	 */
 	public String convertXMLtoTag(String TName, short Data);
+
 	/**
 	 * Return the outer wrapper and contents of an XML tag &lt;TNAME&gt;Data&lt;/TNAME&gt;
 	 *
@@ -69,6 +72,20 @@ public interface XMLLibrary extends CMLibrary
 	 * @return String Information corresponding to the tname
 	 */
 	public String convertXMLtoTag(String TName, boolean Data);
+
+	/**
+	 * Return the outer wrapper and contents of an XML tag &lt;TNAME&gt;Data&lt;/TNAME&gt;
+	 * Also add an attribute and v alue
+	 *
+  	 * Usage: Data+=XMLoTag("MODELOBJECTONE",VA.ModelObjectOne);
+	 * @param TName Tag name to use
+	 * @param Data the data to embed
+	 * @param attrib the attrib to add
+	 * @param attribValue the attrib value
+	 * @return String Information corresponding to the tname
+	 */
+	public String createXMLAttribValue(final String TName, final String Data, final String attrib, final String attribValue);
+
 	/**
 	 * Return the outer wrapper and contents of an XML tag &lt;TNAME&gt;Data&lt;/TNAME&gt;
 	 *
@@ -78,6 +95,7 @@ public interface XMLLibrary extends CMLibrary
 	 * @return String Information corresponding to the tname
 	 */
 	public String convertXMLtoTag(String TName, long Data);
+
 	/**
 	 * Return the contents of an XML tag, given the tag to search for
 	 *
@@ -210,6 +228,7 @@ public interface XMLLibrary extends CMLibrary
 	 * @return the tags contained in tag, or null
 	 */
 	public List<XMLTag> getContentsFromPieces(List<XMLTag> V, String tag);
+
 	/**
 	 * Returns all tags inside the gives set that match this tag name
 	 * @param V the container tags contents
@@ -217,6 +236,7 @@ public interface XMLLibrary extends CMLibrary
 	 * @return all the tags contained in tag
 	 */
 	public List<XMLTag> getPiecesFromPieces(List<XMLTag> V, String tag);
+
 	/**
 	 * Returns the xml tag node for the given tag name, if found in the
 	 * given tag container contents
@@ -225,6 +245,7 @@ public interface XMLLibrary extends CMLibrary
 	 * @return the xml tag node for the given tag name
 	 */
 	public XMLTag getPieceFromPieces(List<XMLTag> V, String tag);
+
 	/**
 	 * Returns the value of the tag, if it exists in the given
 	 * tag collection
@@ -233,6 +254,7 @@ public interface XMLLibrary extends CMLibrary
 	 * @return its value, or null
 	 */
 	public String getValFromPieces(List<XMLTag> V, String tag);
+
 	/**
 	 * Return the data value within a given XML block
 	 * &lt;TAG&gt;Data&lt;/TAG&gt;
