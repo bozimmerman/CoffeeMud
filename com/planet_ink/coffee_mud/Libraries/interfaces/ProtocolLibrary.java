@@ -251,6 +251,18 @@ public interface ProtocolLibrary extends CMLibrary
 	public boolean sendMPCPPlayerUpdate(MOB mob, Session sess);
 
 	/**
+	 * Forwards an opaque payload to another mud, using any session which has a
+	 * proxy server on the other end of it.  Nothing in the payload is understood
+	 * here; the far mud does the unpacking.
+	 *
+	 * @param host the host of the mud being sent to
+	 * @param port the port of the mud being sent to
+	 * @param payload the opaque payload to send
+	 * @return true if there was a proxy session to send it on
+	 */
+	public boolean sendMPCPTransfer(final MOB mob, final String host, final int port, final String payload);
+
+	/**
 	 * Handles any incoming MPCP packet: ClientInfo connection info,
 	 * SessionInfo reconnects and transfers, Forward payloads, session
 	 * swaps, and admin proxy commands.

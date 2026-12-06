@@ -4930,6 +4930,17 @@ public class CoffeeMaker extends StdLibrary implements GenericBuilder
 		}
 	}
 
+	protected String transferID(final Environmental E)
+	{
+		if(E instanceof DBIdentifiable)
+		{
+			final String dbid = ((DBIdentifiable)E).databaseID();
+			if((dbid != null) && (dbid.length() > 0))
+				return dbid;
+		}
+		return "" + E;
+	}
+
 	@Override
 	public String getPlayerTransferXML(final MOB mob)
 	{
@@ -4940,8 +4951,10 @@ public class CoffeeMaker extends StdLibrary implements GenericBuilder
 		final StringBuilder rawXml = new StringBuilder("<PLAYERS>");
 		rawXml.append("<PLAYER>");
 		rawXml.append(getPlayerXML(mob, false, false, custom, files));
+		if(mob.amFollowing() != null)
+			rawXml.append(CMLib.xml().createXMLAttribValue("FOLLOWING", mob.amFollowing().Name(),"ID",transferID(mob.amFollowing())));
 		if(mob.riding() != null)
-			rawXml.append(CMLib.xml().convertXMLtoTag("RIDING", mob.riding().Name()));
+			rawXml.append(CMLib.xml().createXMLAttribValue("RIDING", mob.riding().Name(),"ID",transferID(mob.riding())));
 		if(mob instanceof Rideable)
 		{
 			final Rideable rideBasis = (Rideable)mob;
@@ -4949,7 +4962,7 @@ public class CoffeeMaker extends StdLibrary implements GenericBuilder
 			{
 				final Rider rider = rideBasis.fetchRider(r);
 				if(rider != null)
-					rawXml.append(CMLib.xml().convertXMLtoTag("RIDER", rider.Name()));
+					rawXml.append(CMLib.xml().createXMLAttribValue("RIDER", rider.Name(),"ID",transferID(rider)));
 			}
 		}
 		final StringBuilder fols = new StringBuilder("");
@@ -4957,7 +4970,7 @@ public class CoffeeMaker extends StdLibrary implements GenericBuilder
 		{
 			final MOB folM = mob.fetchFollower(f);
 			if(folM != null)
-				fols.append(CMLib.xml().convertXMLtoTag("FOLLOWER", folM.Name()));
+				fols.append(CMLib.xml().createXMLAttribValue("FOLLOWER", folM.Name(),"ID",transferID(folM)));
 		}
 		rawXml.append(CMLib.xml().convertXMLtoTag("FOLLOWERS", fols.toString()));
 		rawXml.append("</PLAYER>");

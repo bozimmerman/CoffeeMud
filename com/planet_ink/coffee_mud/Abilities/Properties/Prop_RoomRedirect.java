@@ -45,14 +45,6 @@ public class Prop_RoomRedirect extends Property
 	final List<String>							rawArrivals		= new Vector<String>();
 	final PairSVector<CompiledZMask, Object>	redirects		= new PairSVector<CompiledZMask, Object>();
 
-	/**
-	 * How long after arriving from another mud a player is left alone, so that
-	 * a room which redirects back at the mud they came from doesn't bounce them
-	 * straight back out again.
-	 */
-	private static final long					MPCP_ARRIVAL_GRACE_MS	= 5000;
-	private static final Map<MOB, Room>			ENTER_ROOMS				= new ExpireHashMap<MOB, Room>(15000);
-
 	@Override
 	public String name()
 	{
@@ -229,7 +221,7 @@ public class Prop_RoomRedirect extends Property
 	}
 
 	@SuppressWarnings("unchecked")
-	public Room getRedirectRoom(final MOB mob, boolean look, boolean allowRemote)
+	public Room getRedirectRoom(final MOB mob, boolean look)
 	{
 		final PairList<CompiledZMask, Object> redirects = this.getRedirects();
 		Area area=CMLib.map().areaLocation(mob);
@@ -247,26 +239,14 @@ public class Prop_RoomRedirect extends Property
 				{
 					if(look)
 						return null;
-					// a remote destination has no local room; offer the player
-					// to the other mud and let the local transfer finish.
 					final Triad<String,Integer,String> tri = (Triad<String,Integer,String>)o;
-					final PlayerStats.IMudTransferData fxfer = (mob.playerStats() != null)
-							? mob.playerStats().getIMudTransferData() : null;
-					if(allowRemote)
-					{
-						final Room lastRoom = ENTER_ROOMS.get(mob);
-						if((lastRoom != null) && (mob.location() != lastRoom))
-							lastRoom.bringMobHere(mob, false);
-						final Session S = mob.session();
-						if((mob.isPlayer())
-						&&(S != null)
-						&&(S.getClientTelnetMode(Session.TELNET_MPCP))
-						&&((fxfer == null)
-							||(fxfer.isLocal)
-							||((System.currentTimeMillis() - fxfer.timestamp) >= MPCP_ARRIVAL_GRACE_MS)))
-							S.doPing(Session.SessionPing.PLAYERTRANSFER, new Pair<String,Integer>(tri.first, tri.second));
-					}
-					return null;
+					final Room foreignR = CMClass.getLocale("ForeignRoom");
+					if(!(foreignR instanceof ForeignObject))
+						return null;
+					foreignR.setArea(area);
+					foreignR.setRoomID(tri.third);
+					((ForeignObject)foreignR).setForeignHost(tri.first, tri.second.intValue());
+					return foreignR;
 				}
 				else
 				if(o instanceof String)
@@ -300,13 +280,12 @@ public class Prop_RoomRedirect extends Property
 								? mob.playerStats().getIMudTransferData() : null;
 						if((fxfer != null) && (!fxfer.isLocal) && (fxfer.host != null))
 						{
-							if(allowRemote)
-							{
-								final Session S = mob.session();
-								if((S != null)&&(S.getClientTelnetMode(Session.TELNET_MPCP)))
-									S.doPing(Session.SessionPing.PLAYERTRANSFER, new Pair<String,Integer>(fxfer.host, Integer.valueOf(fxfer.port)));
-							}
-							return null;
+							final Room foreignR = CMClass.getLocale("ForeignRoom");
+							if(!(foreignR instanceof ForeignObject))
+								return null;
+							foreignR.setArea(area);
+							((ForeignObject)foreignR).setForeignHost(fxfer.host, fxfer.port);
+							return foreignR;
 						}
 						final Room R = mob.getStartRoom();
 						if((R == null) || (R == mob.location()))
@@ -348,10 +327,9 @@ public class Prop_RoomRedirect extends Property
 			{
 			case CMMsg.TYP_ENTER:
 			case CMMsg.TYP_RECALL:
-				ENTER_ROOMS.put(msg.source(), msg.source().location());
 				if(!msg.source().isAttributeSet(MOB.Attrib.SYSOPMSGS))
 				{
-					final Room realRoom=this.getRedirectRoom(msg.source(),false,false);
+					final Room realRoom=this.getRedirectRoom(msg.source(),false);
 					if(realRoom != null)
 					{
 						if(msg.source().isPlayer())
@@ -369,7 +347,7 @@ public class Prop_RoomRedirect extends Property
 				if((!msg.source().isAttributeSet(MOB.Attrib.SYSOPMSGS))
 				&&(isReallyHere(msg.source())))
 				{
-					final Room realRoom=this.getRedirectRoom(msg.source(),true,false);
+					final Room realRoom=this.getRedirectRoom(msg.source(),true);
 					if(realRoom != null)
 					{
 						msg.setTarget(realRoom);
@@ -402,7 +380,7 @@ public class Prop_RoomRedirect extends Property
 			case CMMsg.TYP_RECALL:
 				if(!msg.source().isAttributeSet(MOB.Attrib.SYSOPMSGS))
 				{
-					final Room realRoom=this.getRedirectRoom(msg.source(),false,true);
+					final Room realRoom=this.getRedirectRoom(msg.source(),false);
 					if(realRoom != null)
 					{
 						msg.setTarget(realRoom);
@@ -413,7 +391,7 @@ public class Prop_RoomRedirect extends Property
 			case CMMsg.TYP_LOOK_EXITS:
 				if(!msg.source().isAttributeSet(MOB.Attrib.SYSOPMSGS))
 				{
-					final Room realRoom=this.getRedirectRoom(msg.source(),true,true);
+					final Room realRoom=this.getRedirectRoom(msg.source(),true);
 					if(realRoom != null)
 					{
 						msg.setTarget(realRoom);
@@ -428,7 +406,7 @@ public class Prop_RoomRedirect extends Property
 			case CMMsg.TYP_EXAMINE:
 				if(!msg.source().isAttributeSet(MOB.Attrib.SYSOPMSGS))
 				{
-					final Room realRoom=this.getRedirectRoom(msg.source(),true,true);
+					final Room realRoom=this.getRedirectRoom(msg.source(),true);
 					if(realRoom != null)
 					{
 						msg.setTarget(realRoom);
@@ -443,7 +421,7 @@ public class Prop_RoomRedirect extends Property
 		{
 			if(!msg.source().isAttributeSet(MOB.Attrib.SYSOPMSGS))
 			{
-				final Room realRoom=this.getRedirectRoom(msg.source(),false,true);
+				final Room realRoom=this.getRedirectRoom(msg.source(),false);
 				if(realRoom != null)
 				{
 					msg.setTarget(realRoom);

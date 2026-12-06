@@ -6266,6 +6266,7 @@ public class StdMOB implements MOB
 
 	protected int getCodeNum(final String code)
 	{
+		final String[] CODES = getStatCodes(); 
 		for(int i = 0; i < CODES.length; i++)
 		{
 			if(code.equalsIgnoreCase(CODES[i]))

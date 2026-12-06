@@ -80,16 +80,29 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 		SWAP
 	}
 
-	private static final long	MPCP_SWAP_TIMEOUT_MS		= 15000;
+	private static final long	MPCP_SWAP_TIMEOUT_MS	= 15000;
 	private static final long	MPCP_OFFER_TIMEOUT_MS	= 30000;
+
 	private final Map<Session, MiniJSON.JSONObject> mpcpSwapInfos = 
 			Collections.synchronizedMap(new WeakHashMap<Session, MiniJSON.JSONObject>());
 	private final Map<Session, Triad<String,MOB,Long>> mpcpSessionSwaps = 
 			Collections.synchronizedMap(new WeakHashMap<Session, Triad<String,MOB,Long>>());
+
+	private ForeignLocale foreignLocale = null;
+
+	private ForeignLocale foreignLocale()
+	{
+		if(foreignLocale == null)
+		{
+			final Room R = CMClass.getLocale("ForeignRoom");
+			if(R instanceof ForeignLocale)
+				foreignLocale = (ForeignLocale)R;
+		}
+		return foreignLocale;
+	}
 	/** mobname -> playing session, offered target, and offer id, until verdict/timeout */
 	private final Map<String, Triad<Session, Pair<String, Integer>, String>> mpcpOffers =
 			new Hashtable<String, Triad<Session, Pair<String, Integer>, String>>();
-
 	@Override
 	public boolean sendMPCPPlayerUpdate(final MOB mob, final Session sess)
 	{
@@ -128,15 +141,178 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 		}
 	}
 
-	private String mergeForeignMPCPPlayerXML(final String xmlB64, final String host, final int port, final boolean returned)
+	@Override
+	public boolean sendMPCPTransfer(final MOB carrier, final String host, final int port, final String payload)
 	{
+		if((host == null) 
+		|| (host.length() == 0) 
+		|| (port <= 0)
+		|| (payload == null) 
+		|| (payload.length() == 0))
+			return false;
+		final Session channel = ((carrier == null) || (carrier.session() == null)) ? null : carrier.session();
+		if((channel == null) 
+		|| (!channel.getClientTelnetMode(Session.TELNET_MPCP)))
+		{
+			Log.errOut("MPCP/Foreign", "no session with the proxy to carry it across.");
+			return false;
+		}
+		final MiniJSON.JSONObject doc = new MiniJSON.JSONObject();
+		doc.put("target_host", host);
+		doc.put("target_port", Long.valueOf(port));
+		Log.sysOut("MPCP/Foreign", "sending " + payload.length() + " bytes to " + host + ":" + port + " on '" + ((carrier==null)?"nobody":carrier.Name()) + "'");
+		sendMPCPChunks(channel, "Forward", "payload", payload, doc);
+		return true;
+	}
+
+	/**
+	 * Unpacks a mob or an item which arrived from another mud.  Nothing is
+	 * decided here: it is put down in the room it was sent to, and the room
+	 * tells everything already in it that it happened.
+	 *
+	 * @param obj the transfer document
+	 */
+	private void processForeignTransfer(final Session session, final MiniJSON.JSONObject obj, final String srcHost, final int srcPort) throws MiniJSON.MJSONException
+	{
+		Environmental arrived = null;
+		final String className = obj.containsKey("foreign_class") ? obj.getCheckedString("foreign_class") : "";
+		final String miscText = obj.containsKey("foreign_text") ? obj.getCheckedString("foreign_text") : "";
+		final String roomID = obj.containsKey("foreign_room") ? obj.getCheckedString("foreign_room") : "";
+		if(className.length() == 0)
+		{
+			Log.errOut("MPCP/Foreign", "A transfer arrived with no class.");
+			return;
+		}
+		{
+			String str = "received class=" + className + " room=" + roomID; 
+			for(final String logs : new String[] {"foreign_mob","foreign_item","foreign_follow","foreign_ridden"})
+			{
+				if(obj.containsKey(logs))
+					str+=" "+logs+"="+obj.getCheckedString(logs);
+			}
+			if(obj.containsKey("foreign_id"))
+				str+=" id="+obj.getCheckedString("foreign_id");
+			Log.debugOut("MPCP/Foreign", str);
+		}
+		Room R = (roomID.length() > 0) ? CMLib.map().getRoom(roomID) : null;
+		if(R == null)
+		{
+			Log.errOut("MPCP/Foreign", "'" + className + "' arrived for room '" + roomID + "', which is not here.");
+			return;
+		}
+		R = foreignLocale().aboardRoom(R, obj);
+		if(obj.containsKey("foreign_mob"))
+		{
+			MOB mob = CMClass.getMOB(className);
+			if(mob == null)
+			{
+				Log.errOut("MPCP/Foreign", "Unknown mob class '" + className + "'.");
+				return;
+			}
+			mob.setMiscText(miscText);
+			if(obj.containsKey("foreign_level"))
+				mob.basePhyStats().setLevel((int)obj.getCheckedLong("foreign_level").longValue());
+			mob.recoverPhyStats();
+			mob.recoverCharStats();
+			mob.recoverMaxState();
+			mob.resetToMaxState();
+			// one of these may already be standing here, put back when she
+			// left last time; the one already here keeps the place
+			MOB alreadyHere = null;
+			for(final Enumeration<MOB> e = R.inhabitants(); e.hasMoreElements(); )
+			{
+				final MOB M = e.nextElement();
+				if((M != null) && (M.ID().equals(mob.ID()))
+				&&(M.Name().equalsIgnoreCase(mob.Name())))
+				{
+					alreadyHere = M;
+					break;
+				}
+			}
+			Log.debugOut("MPCP/Foreign", "placing " + className + " in " + R.roomID() + "@" + System.identityHashCode(R) 
+				+ ": alreadyHere=" + ((alreadyHere==null)?"no":alreadyHere.Name()));
+			if(alreadyHere != null)
+			{
+				mob.destroy();
+				mob = alreadyHere;
+			}
+			else
+			{
+				foreignLocale().registerArrival(mob, srcHost, srcPort, obj);
+				mob.bringToLife(R, false);
+			}
+			foreignLocale().linkArrival(R, mob, srcHost, srcPort, obj, (!mob.isPlayer()));
+			arrived = mob;
+		}
+		else
+		{
+			final Item item = CMClass.getItem(className);
+			if(item == null)
+			{
+				Log.errOut("MPCP/Foreign", "Unknown item class '" + className + "'.");
+				return;
+			}
+			item.setMiscText(miscText);
+			item.recoverPhyStats();
+			foreignLocale().registerArrival(item, srcHost, srcPort, obj);
+			R.addItem(item, ItemPossessor.Expire.Never);
+			CMLib.map().registerWorldObjectLoaded(R.getArea(), R, item);
+			if(item instanceof Boardable)
+			{
+				final Area inner = ((Boardable)item).getArea();
+				if(inner != null)
+					inner.setAreaState(Area.State.ACTIVE);
+			}
+			foreignLocale().linkArrival(R, item, srcHost, srcPort, obj, true);
+			arrived = item;
+			final MOB dropMob = CMLib.map().getFactoryMOB(R);
+			R.show(dropMob, item, CMMsg.MSG_DROP, null);
+			dropMob.destroy();
+		}
+		sendForeignAck(session, obj, arrived, srcHost, srcPort);
+	}
+
+
+	private void sendForeignAck(final Session session, final MiniJSON.JSONObject obj, final Environmental arrived,
+			final String srcHost, final int srcPort)
+	{
+		if((session == null)
+		|| (arrived == null)
+		|| (srcHost == null)
+		|| (srcHost.length() == 0)
+		|| (srcPort <= 0))
+			return;
+		try
+		{
+			final MiniJSON.JSONObject ack = new MiniJSON.JSONObject();
+			ack.put("foreign_ack", obj.containsKey("foreign_seq") ? obj.getCheckedString("foreign_seq") : "");
+			ack.put("foreign_name", "" + arrived);
+			final MiniJSON.JSONObject envelope = new MiniJSON.JSONObject();
+			envelope.put("target_host", srcHost);
+			envelope.put("target_port", Long.valueOf(srcPort));
+			sendMPCPChunks(session, "Forward", "payload", ack.toString(), envelope);
+		}
+		catch(final MiniJSON.MJSONException e)
+		{
+			Log.errOut("MPCP/Foreign", e);
+		}
+	}
+
+	private String mergeForeignMPCPPlayerXML(final MiniJSON.JSONObject doc, final Room R,
+			final String host, final int port, final boolean returned) throws MiniJSON.MJSONException
+	{
+		final String xmlB64 = doc.containsKey("mob_xml") ? doc.getCheckedString("mob_xml") : "";
+		if(xmlB64.length() == 0)
+			return "no player data";
 		final List<MOB> mobs = new ArrayList<MOB>(1);
 		final String err = CMLib.coffeeMaker().addPlayersAndAccountsFromXML(
 			B64Encoder.B64decodeAndDecompressString(xmlB64), null, mobs, null);
 		if((err.length() > 0) || (mobs.size() == 0))
 			return "bad player xml: " + err;
 		final MOB incoming = mobs.get(0);
-		final MOB local = CMLib.players().getLoadPlayer(incoming.Name());
+		MOB local = CMLib.players().getPlayer(incoming.Name());
+		if(local == null)
+			local = CMLib.players().getLoadPlayer(incoming.Name());
 		if((local == null) || (local.playerStats() == null))
 		{
 			CMLib.players().mergePlayer(incoming, null);
@@ -162,30 +338,13 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 			incoming.playerStats().setIMudTransferData(
 				new PlayerStats.IMudTransferData(host, port, System.currentTimeMillis(), true));
 		CMLib.players().mergePlayer(incoming, local);
+		foreignLocale().linkArrival(R, local, host, port, doc, false);
 		CMLib.players().addPlayer(local);
 		CMLib.players().savePlayer(local);
 		return "";
 	}
-	
-	/**
-	 * Clears a transfer marker that can no longer lead anywhere.  The marker is
-	 * otherwise only cleared in memory on the mob object that happens to be
-	 * loaded, so a redirect that fails while the player is logged out leaves the
-	 * saved record pointing at a mud that no longer has them, and every later
-	 * login is dropped instead of loading locally.
-	 *
-	 * @param mob the player to clear the marker from
-	 */
-	private void clearTransferMarker(final MOB mob)
-	{
-		if((mob == null)||(mob.playerStats() == null))
-			return;
-		if(mob.playerStats().getIMudTransferData() == null)
-			return;
-		mob.playerStats().setIMudTransferData(null);
-		CMLib.players().savePlayer(mob);
-	}
 
+	
 	@Override
 	@SuppressWarnings("unchecked")
 	public void doMPCPCommand(final Session session, final SessionPing ping, final Object obj)
@@ -214,8 +373,13 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 						return; // swap result arrived in time
 					Log.errOut("MPCP/Swap","Swap for '"+mob.Name()+"' ("+redirectId+") timed out with no result from "
 							+ tgtP.first+":"+tgtP.second);
-					if((mob!=null)&&(mob.playerStats()!=null)&&(mob.playerStats().getIMudTransferData()!=null))
-						clearTransferMarker(mob);
+					if((mob!=null)
+					&&(mob.playerStats()!=null)
+					&&(mob.playerStats().getIMudTransferData()!=null))
+					{
+						mob.playerStats().setIMudTransferData(null);
+						CMLib.players().savePlayer(mob);
+					}
 				}
 			}, MPCP_SWAP_TIMEOUT_MS);
 			swapDoc.put("redirect_id", redirectId);
@@ -327,9 +491,40 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 								Log.errOut("MPCP/Swap",e);
 							}
 						}
+						if(payloadObj.containsKey("foreign_ack"))
+						{
+							final ForeignLocale locale = foreignLocale();
+							if(locale != null)
+							{
+								try
+								{
+									locale.receivedAck(payloadObj);
+								}
+								catch(final MiniJSON.MJSONException e)
+								{
+									Log.errOut("MPCP/Foreign", e);
+								}
+							}
+							return null;
+						}
+						if(payloadObj.containsKey("foreign_mob") || payloadObj.containsKey("foreign_item"))
+						{
+							try
+							{
+								processForeignTransfer(S, payloadObj, srcHost, srcPort);
+							}
+							catch(final MiniJSON.MJSONException e)
+							{
+								Log.errOut("MPCP/Foreign", e);
+							}
+							return null;
+						}
 						return null;
 					}
-					final String mErr = mergeForeignMPCPPlayerXML(payload, srcHost, srcPort, false);
+					// a bare player document, with nothing said about ties
+					final MiniJSON.JSONObject playerDoc = new MiniJSON.JSONObject();
+					playerDoc.put("mob_xml", payload);
+					final String mErr = mergeForeignMPCPPlayerXML(playerDoc, null, srcHost, srcPort, false);
 					if(mErr.length() > 0)
 						Log.errOut("MPCP/Forward", mErr);
 				}
@@ -393,7 +588,22 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 			if(MPCPSessionTask.RETURN.name().equalsIgnoreCase(task))
 			{
 				final String name = CMStrings.capitalizeAndLower(mobs.get(0).Name());
-				final String mErr = mergeForeignMPCPPlayerXML(obj.getCheckedString("mob_xml"), srcHost, srcPort, true);
+				final List<Item> anchored = new ArrayList<Item>();
+				final MOB localM = CMLib.players().getPlayer(name);
+				if((localM != null) && (localM.playerStats() != null))
+				{
+					for(final Enumeration<Item> i = localM.playerStats().getExtItems().items(); i.hasMoreElements(); )
+					{
+						final Item I = i.nextElement();
+						if((I != null) && (I.ultimateContainer(null).owner() instanceof Room))
+							anchored.add(I);
+					}
+				}
+				Room R = CMLib.map().getRoom(originRoom);
+				if(R == null)
+					R = CMLib.map().getArrivalRoom(srcHost, srcPort, originRoom);
+				R = foreignLocale().aboardRoom(R, obj);
+				final String mErr = mergeForeignMPCPPlayerXML(obj, R, srcHost, srcPort, true);
 				if(mErr.length() > 0)
 				{
 					S.println(L("Your return could not be completed: @x1", mErr));
@@ -401,18 +611,22 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 					return null;
 				}
 				final MOB homeM = CMLib.players().getPlayer(name);
-				if((homeM != null) && (!CMLib.flags().isInTheGame(homeM, true)))
+				if((homeM != null) && (homeM.playerStats() != null))
 				{
-					Room R = CMLib.map().getArrivalRoom(srcHost, srcPort, originRoom);
-					if(R == null)
-						R = CMLib.map().getRoom(originRoom);
-					if(R != null)
+					for(final Item I : anchored)
 					{
-						homeM.setStartRoom(R);
-						homeM.setLocation(R);
+						if(!homeM.playerStats().getExtItems().isContent(I))
+							homeM.playerStats().getExtItems().addItem(I);
 					}
-					return homeM;
 				}
+				Log.debugOut("MPCP/Foreign", "RETURN branch: homeM=" + ((homeM==null)?"null":homeM.Name()) + " R=" + ((R==null)?"null":R.roomID()) + " loc=" + ((homeM==null||homeM.location()==null)?"null":homeM.location().roomID()));
+				if((homeM != null) && (R != null))
+				{
+					homeM.setStartRoom(R);
+					homeM.setLocation(R);
+				}
+				if((homeM != null) && (!CMLib.flags().isInTheGame(homeM, true)))
+					return homeM;
 				if((homeM != null) && (homeM.session() == S))
 					return null;
 				S.println(L("You have returned home.  @x1 is already active here.  Goodbye!",
@@ -420,7 +634,7 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 				S.logout(false);
 				return null;
 			}
-			final MOB incomingM = mobs.get(0);
+			MOB incomingM = mobs.get(0);
 			if(CMLib.players().playerExists(incomingM.Name()))
 			{
 				MOB existM = CMLib.players().getPlayer(incomingM.Name());
@@ -437,13 +651,14 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 					&& (ex.port == srcPort))
 					{
 						final Session existS = existM.session();
-						if(existS != null)
+						if((existS != null) && (existS != S))
 						{
 							existS.setMob(null);
 							existM.setSession(null);
 							existS.stopSession(true,false,false, false);
 						}
-						CMLib.players().mergePlayer(existM, null);
+						CMLib.players().mergePlayer(incomingM, existM);
+						incomingM = existM;
 					}
 					else
 					{
@@ -462,16 +677,37 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 			}
 			incomingM.playerStats().setIMudTransferData(
 				new PlayerStats.IMudTransferData(srcHost, srcPort, System.currentTimeMillis(), false));
+			final MOB alreadyHere = CMLib.players().getPlayer(incomingM.Name());
+			if((alreadyHere != null) && (alreadyHere != incomingM))
+			{
+				alreadyHere.playerStats().setIMudTransferData(
+					new PlayerStats.IMudTransferData(srcHost, srcPort, System.currentTimeMillis(), false));
+				CMLib.players().mergePlayer(incomingM, alreadyHere);
+				final MOB holder = alreadyHere;
+				final Room holderR = foreignLocale().aboardRoom(
+						CMLib.map().getArrivalRoom(srcHost, srcPort, originRoom), obj);
+				if((holderR != null) && (holder.session() != null))
+				{
+					holder.setStartRoom(holderR);
+					holder.setLocation(holderR);
+				}
+				foreignLocale().linkArrival(holderR, holder, srcHost, srcPort, obj, false);
+				return holder;
+			}
 			CMLib.players().addPlayer(incomingM);
-			final Room R = CMLib.map().getArrivalRoom(srcHost, srcPort, originRoom);
+			final Room R = foreignLocale().aboardRoom(
+					CMLib.map().getArrivalRoom(srcHost, srcPort, originRoom), obj);
 			if(R != null)
 			{
+				Log.debugOut("MPCP/Foreign", "INCOMING branch: mob=" + incomingM.Name() + " R=" + ((R==null)?"null":R.roomID()) + " loc=" + ((incomingM.location()==null)?"null":incomingM.location().roomID()) + " start=" + ((incomingM.getStartRoom()==null)?"null":incomingM.getStartRoom().roomID()));
 				incomingM.setStartRoom(R);
 				incomingM.setLocation(R);
 			}
 			final PlayerAccount acct = (PlayerAccount)CMClass.getCommon("DefaultPlayerAccount");
 			acct.setAccountName("foreign@" + srcHost + ":" + srcPort + "/" + incomingM.Name());
 			incomingM.playerStats().setAccount(acct);
+			foreignLocale().linkArrival(R, incomingM, srcHost, srcPort, obj, false);
+			CMLib.players().savePlayer(incomingM);
 
 			return incomingM;
 		}
@@ -612,6 +848,50 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 		}
 	}
 
+	private String dbID(final Environmental E)
+	{
+		if(E instanceof DBIdentifiable)
+		{
+			final String id = ((DBIdentifiable)E).databaseID();
+			if((id != null) && (id.length() > 0))
+				return id;
+		}
+		return "";
+	}
+
+	/**
+	 * Says who a player was following and what she was riding, by name and
+	 * by the id the other mud will know them by.  It is only ever a claim
+	 * about her own ties: whoever she is tied to says the same thing about
+	 * themselves when they arrive, so nothing has to be guessed from one
+	 * side alone.
+	 *
+	 * @param doc the transfer record being written
+	 * @param mob the player who is leaving
+	 * @param host the mud she is going to
+	 * @param port the port she is going to
+	 */
+	private void writeForeignTies(final MiniJSON.JSONObject doc, final MOB mob, final String host, final int port)
+	{
+		doc.put("foreign_id", foreignLocale().transferID(mob, host, port));
+		doc.put("foreign_dbid", dbID(mob));
+		foreignLocale().putMountTie(doc, mob, host, port);
+		try
+		{
+			foreignLocale().putAboardTie(doc, mob, host, port);
+		}
+		catch(final MiniJSON.MJSONException e)
+		{
+			Log.errOut("MPCP/Foreign", e);
+		}
+		final Followable<?> leader = mob.amFollowing();
+		if(leader instanceof Environmental)
+		{
+			doc.put("foreign_follow", ((Environmental)leader).Name());
+			doc.put("foreign_follow_id", foreignLocale().transferID((Environmental)leader, host, port));
+		}
+	}
+
 	private boolean sendMPCPTransfer(final Session sess, final MOB mob, final Pair<String, Integer> target, final String task)
 	{
 		if((sess == null) || (mob == null) || (target == null)
@@ -628,6 +908,7 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 		doc.put("target_host", target.first.toString());
 		doc.put("target_port", Long.valueOf(target.second.intValue()));
 		doc.put("origin_room", originRoomID);
+		writeForeignTies(doc, mob, target.first.toString(), target.second.intValue());
 		sendMPCPChunks(sess, "Transfer", "mob_xml", xml, doc);
 		return true;
 	}
@@ -669,6 +950,7 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 		offerDoc.put("mobname", name);
 		final Room originR = mob.location();
 		offerDoc.put("origin_room", (originR != null) ? originR.roomID() : "");
+		writeForeignTies(offerDoc, mob, target.first.toString(), target.second.intValue());
 		offerDoc.put("mob_xml", B64Encoder.B64encodeAndCompressString(
 				CMLib.coffeeMaker().getPlayerTransferXML(mob)));
 		final String offerJson = offerDoc.toString();
@@ -869,9 +1151,13 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 			}
 			if((tgtS == null)||(wait == null))
 			{
-				final MOB lostMob = (name.length()>0) ? CMLib.players().getPlayer(name) : null;
-				if(lostMob != null)
-					clearTransferMarker(lostMob);
+				final MOB lostM = (name.length()>0) ? CMLib.players().getPlayer(name) : null;
+				if((lostM != null)&&(lostM.playerStats()!=null)&&(lostM.playerStats().getIMudTransferData()!=null))
+				{
+					Log.debugOut("Recording lost mob "+name);
+					lostM.playerStats().setIMudTransferData(null);
+					CMLib.players().savePlayer(lostM);
+				}
 				return;
 			}
 			if(!ok)
@@ -879,8 +1165,11 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 			if((System.currentTimeMillis()-wait.third.longValue())>MPCP_SWAP_TIMEOUT_MS)
 				Log.errOut("MPCP/Swap","Swap result for '"+name+"' arrived late; resolving as reported: "+ok);
 			final MOB mob = wait.second;
-			if(mob != null)
-				clearTransferMarker(mob);
+			if((mob != null)&&(mob.playerStats()!=null)&&(mob.playerStats().getIMudTransferData()!=null))
+			{
+				mob.playerStats().setIMudTransferData(null);
+				CMLib.players().savePlayer(mob);
+			}
 			if(ok && (tgtS!=null) && (tgtS.mob()==null))
 				tgtS.stopSession(false, true, true, false);
 		}
@@ -4918,7 +5207,7 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 			Object retriever = Resources.getResource("LANGCHAIN4J_ARCHON_RETRIEVER");
 			if(retriever != null)
 				return retriever;
-			final String url = CMProps.getProp("LANGCHAIN4J_BASEURL"); //TODO:
+			final String url = CMProps.getProp("LANGCHAIN4J_BASEURL");
 			if(url == null)
 			{
 				Log.warnOut("LANGCHAIN4J_BASEURL not set in INI file. LLM Archon disabled.");
