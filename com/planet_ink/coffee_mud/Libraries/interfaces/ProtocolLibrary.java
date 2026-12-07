@@ -275,7 +275,7 @@ public interface ProtocolLibrary extends CMLibrary
 	 * @param port the port of the mud E is going to
 	 * @return true if the sending has begun, false if it could not be sent
 	 */
-	public boolean sendForeign(final Environmental E, final Room foreignRoom, final Room home, final String host, final int port);
+	public boolean sendMPCPForeignTransfer(final Environmental E, final Room foreignRoom, final Room home, final String host, final int port);
 
 	/**
 	 * Handles any incoming MPCP packet: ClientInfo connection info,

@@ -73,6 +73,8 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 	private final Map<String,Object> llmModels = new Hashtable<String, Object>();
 	private URLClassLoader llmClassLoader = null;
 	private static final Long DEFAULT_LLM_TIMEOUT_SECONDS = Long.valueOf(20);
+	protected static ForeignRoom holder = null;
+
 
 	private static enum MPCPSessionTask
 	{
@@ -189,7 +191,7 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 			Log.errOut("MPCP/Foreign", "'" + className + "' arrived for room '" + roomID + "', which is not here.");
 			return;
 		}
-		R = aboardRoom(R, obj);
+		R = mpcpAboardRoom(R, obj);
 		if(obj.containsKey("foreign_mob"))
 		{
 			MOB mob = CMClass.getMOB(className);
@@ -227,10 +229,10 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 			}
 			else
 			{
-				registerArrival(mob, srcHost, srcPort, obj);
+				mpcpRegisterArrival(mob, srcHost, srcPort, obj);
 				mob.bringToLife(R, false);
 			}
-			linkArrival(R, mob, srcHost, srcPort, obj, (!mob.isPlayer()));
+			mpcpLinkArrival(R, mob, srcHost, srcPort, obj, (!mob.isPlayer()));
 			arrived = mob;
 		}
 		else
@@ -245,7 +247,7 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 			if(obj.containsKey("foreign_item"))
 				item.setName(obj.getCheckedString("foreign_item"));
 			item.recoverPhyStats();
-			registerArrival(item, srcHost, srcPort, obj);
+			mpcpRegisterArrival(item, srcHost, srcPort, obj);
 			R.addItem(item, ItemPossessor.Expire.Never);
 			CMLib.map().registerWorldObjectLoaded(R.getArea(), R, item);
 			if(item instanceof Boardable)
@@ -253,9 +255,17 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 				((Boardable)item).dockHere(R);
 				final Area inner = ((Boardable)item).getArea();
 				if(inner != null)
+				{
+					for(final Enumeration<Room> r = inner.getProperMap(); r.hasMoreElements(); )
+					{
+						final Room R2 = r.nextElement();
+						if(R2 != null)
+							R2.giveASky(0);
+					}
 					inner.setAreaState(Area.State.ACTIVE);
+				}
 			}
-			linkArrival(R, item, srcHost, srcPort, obj, true);
+			mpcpLinkArrival(R, item, srcHost, srcPort, obj, true);
 			arrived = item;
 			final MOB dropMob = CMLib.map().getFactoryMOB(R);
 			R.show(dropMob, item, CMMsg.MSG_DROP, null);
@@ -353,7 +363,7 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 			mergeForeignExtItems(local, localExtItems);
 			Log.debugOut("MPCP/Foreign", "merged followers=" + local.numFollowers() + " arriving=" + arrivingFollowers.size() + " " + describeFollowers(local));
 		}
-		linkArrival(R, local, host, port, doc, false);
+		mpcpLinkArrival(R, local, host, port, doc, false);
 		CMLib.players().addPlayer(local);
 		CMLib.players().savePlayer(local);
 		return "";
@@ -375,7 +385,9 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 			for(int f=0;f<local.numFollowers();f++)
 			{
 				final MOB here = local.fetchFollower(f);
-				if((here != null) && (here != fol) && (sameForeignThing(here, fol)))
+				if((here != null)
+				&&(here != fol)
+				&&(sameForeignThing(here, fol)))
 				{
 					counterpart = here;
 					break;
@@ -392,7 +404,9 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 				fol.recoverCharStats();
 				fol.recoverMaxState();
 				fol.resetToMaxState();
-				makeReal(fol);
+				inertCopies.remove(fol);
+				if(fol.location() instanceof ForeignRoom)
+					fol.setLocation(null);
 				fol.setFollowing(null);
 				local.addFollower(fol, -1);
 			}
@@ -401,14 +415,24 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 
 	private String playerTransferXML(final MOB mob)
 	{
-		final List<MOB> copies = detachForeignCopies(mob);
+		final List<MOB> copies = new ArrayList<MOB>();
+		for(int f=mob.numFollowers()-1;f>=0;f--)
+		{
+			final MOB fol=mob.fetchFollower(f);
+			if((fol != null) && mpcpIsHeldCopy(fol))
+			{
+				mob.delFollower(fol);
+				copies.add(0, fol);
+			}
+		}
 		try
 		{
 			return CMLib.coffeeMaker().getPlayerTransferXML(mob);
 		}
 		finally
 		{
-			reattachForeignCopies(mob, copies);
+			for(final MOB fol : copies)
+				mob.addFollower(fol, -1);
 		}
 	}
 
@@ -421,7 +445,7 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 			if(fol == null)
 				str.append(" null");
 			else
-				str.append(" "+fol.Name()+"("+fol+" copy="+isForeignCopy(fol)+")");
+				str.append(" "+fol.Name()+"("+fol+" copy="+mpcpIsHeldCopy(fol)+")");
 		}
 		return str.toString();
 	}
@@ -522,7 +546,9 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 	@Override
 	public MOB processMPCPTransfer(final Session S, final String command, final MiniJSON.JSONObject obj)
 	{
-		if((S == null) || (command == null) || (obj == null))
+		if((S == null)
+		||(command == null)
+		||(obj == null))
 			return null;
 		try
 		{
@@ -594,7 +620,7 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 							{
 								try
 								{
-									receivedAck(payloadObj);
+									mpcpReceivedAck(payloadObj);
 								}
 								catch(final MiniJSON.MJSONException e)
 								{
@@ -687,7 +713,7 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 				Room R = CMLib.map().getRoom(originRoom);
 				if(R == null)
 					R = CMLib.map().getArrivalRoom(srcHost, srcPort, originRoom);
-				R = aboardRoom(R, obj);
+				R = mpcpAboardRoom(R, obj);
 				final String mErr = mergeForeignMPCPPlayerXML(obj, R, srcHost, srcPort, true);
 				if(mErr.length() > 0)
 				{
@@ -770,18 +796,18 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 					new PlayerStats.IMudTransferData(srcHost, srcPort, System.currentTimeMillis(), false));
 				CMLib.players().mergePlayer(incomingM, alreadyHere);
 				final MOB holder = alreadyHere;
-				final Room holderR = aboardRoom(
+				final Room holderR = mpcpAboardRoom(
 						CMLib.map().getArrivalRoom(srcHost, srcPort, originRoom), obj);
 				if((holderR != null) && (holder.session() != null))
 				{
 					holder.setStartRoom(holderR);
 					holder.setLocation(holderR);
 				}
-				linkArrival(holderR, holder, srcHost, srcPort, obj, false);
+				mpcpLinkArrival(holderR, holder, srcHost, srcPort, obj, false);
 				return holder;
 			}
 			CMLib.players().addPlayer(incomingM);
-			final Room R = aboardRoom(
+			final Room R = mpcpAboardRoom(
 					CMLib.map().getArrivalRoom(srcHost, srcPort, originRoom), obj);
 			if(R != null)
 			{
@@ -792,7 +818,7 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 			final PlayerAccount acct = (PlayerAccount)CMClass.getCommon("DefaultPlayerAccount");
 			acct.setAccountName("foreign@" + srcHost + ":" + srcPort + "/" + incomingM.Name());
 			incomingM.playerStats().setAccount(acct);
-			linkArrival(R, incomingM, srcHost, srcPort, obj, false);
+			mpcpLinkArrival(R, incomingM, srcHost, srcPort, obj, false);
 			CMLib.players().savePlayer(incomingM);
 
 			return incomingM;
@@ -934,7 +960,7 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 		}
 	}
 
-	private static String dbID(final Environmental E)
+	private static String mpcpDatabaseName(final Environmental E)
 	{
 		if(E instanceof DBIdentifiable)
 		{
@@ -959,12 +985,12 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 	 */
 	private void writeForeignTies(final MiniJSON.JSONObject doc, final MOB mob, final String host, final int port)
 	{
-		doc.put("foreign_id", transferID(mob, host, port));
-		doc.put("foreign_dbid", dbID(mob));
-		putMountTie(doc, mob, host, port);
+		doc.put("foreign_id", mpcpTransferName(mob));
+		doc.put("foreign_dbid", mpcpDatabaseName(mob));
+		mpcpPutMountTie(doc, mob, host, port);
 		try
 		{
-			putAboardTie(doc, mob, host, port);
+			mpcpPutAboardTie(doc, mob, host, port);
 		}
 		catch(final MiniJSON.MJSONException e)
 		{
@@ -974,7 +1000,7 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 		if(leader instanceof Environmental)
 		{
 			doc.put("foreign_follow", ((Environmental)leader).Name());
-			doc.put("foreign_follow_id", transferID((Environmental)leader, host, port));
+			doc.put("foreign_follow_id", mpcpTransferName((Environmental)leader));
 		}
 	}
 
@@ -5559,7 +5585,7 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 						+ " not " + roomIDOf(room));
 				return false;
 			}
-			return packIsHere(mob, new HashSet<MOB>()) && (!handsPending(host, port));
+			return packIsHere(mob, new HashSet<MOB>()) && (!mpcpHandsPending(host, port));
 		}
 
 		protected String roomIDOf(final Room R)
@@ -5584,7 +5610,7 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 				final MOB fol = f.nextElement().first;
 				if(fol == null)
 					continue;
-				if(isInert(fol))
+				if(mpcpIsHeldCopy(fol))
 					continue;
 				if(!here(CMLib.map().roomLocation(fol)))
 				{
@@ -5648,12 +5674,15 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 				for(final Enumeration<Pair<MOB,Short>> f = mob.followers(); f.hasMoreElements(); )
 				{
 					final MOB fol = f.nextElement().first;
-					if((fol != null) && (fol != mob) && (!fol.isPlayer()) && (!fol.amDestroyed())
-					&& (!isInert(fol)))
+					if((fol != null)
+					&&(fol != mob)
+					&&(!fol.isPlayer())
+					&&(!fol.amDestroyed())
+					&& (!mpcpIsHeldCopy(fol)))
 						pack.add(fol);
 				}
 				for(final MOB fol : pack)
-					requestForeignTransfer(fol, host, port, room, sent);
+					mpcpRequestTransfer(fol, host, port, room, sent);
 				Log.debugOut("MPCP/Foreign", "pack sent " + System.identityHashCode(this) + " " + mob.Name() + " count=" + pack.size());
 			}
 			try
@@ -5666,7 +5695,9 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 			{
 				Log.errOut("MPCP/Foreign", e);
 			}
-			if((home != null) && (here(mob.location())) && (mob.location() != home))
+			if((home != null)
+			&&(here(mob.location()))
+			&&(mob.location() != home))
 				home.bringMobHere(mob, false);
 
 		}
@@ -5695,25 +5726,25 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 		}
 	}
 
-	protected static String handKeyOf(final String host, final int port)
+	protected static String mpcpHandKeyOf(final String host, final int port)
 	{
 		return host.toLowerCase() + ":" + port;
 	}
 
-	protected static boolean handsPending(final String host, final int port)
+	protected static boolean mpcpHandsPending(final String host, final int port)
 	{
 		synchronized(handQueues)
 		{
-			final List<HandOver> q = handQueues.get(handKeyOf(host, port));
+			final List<HandOver> q = handQueues.get(mpcpHandKeyOf(host, port));
 			return (q != null) && (!q.isEmpty());
 		}
 	}
 
-	protected static void handItOver(final Environmental E, final String host, final int port, final String seq,
+	protected static void mpcpHandOver(final Environmental E, final String host, final int port, final String seq,
 			final MOB carrier, final MiniJSON.JSONObject doc)
 	{
 		final HandOver H = new HandOver(E, host, port, seq, carrier, doc);
-		final String key = handKeyOf(host, port);
+		final String key = mpcpHandKeyOf(host, port);
 		boolean first = false;
 		synchronized(handQueues)
 		{
@@ -5733,14 +5764,14 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 				@Override
 				public void run()
 				{
-					handOverQueue(host, port);
+					mpcpHandOverQueue(host, port);
 				}
 			}, 10);
 	}
 
-	protected static void handOverQueue(final String host, final int port)
+	protected static void mpcpHandOverQueue(final String host, final int port)
 	{
-		final String key = handKeyOf(host, port);
+		final String key = mpcpHandKeyOf(host, port);
 		while(true)
 		{
 			final HandOver H;
@@ -5754,9 +5785,9 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 				}
 				H = q.get(0);
 			}
-			final Environmental ship = boardableOf(H.E);
+			final Environmental ship = mpcpBoardableOf(H.E);
 			if(ship != null)
-				H.doc.put("foreign_aboard", idFor(ship));
+				H.doc.put("foreign_aboard", mpcpKnownName(ship));
 			if(CMLib.protocol().sendMPCPTransfer(H.carrier, H.host, H.port, H.doc.toString()))
 			{
 				final long deadline = System.currentTimeMillis() + ACK_MS;
@@ -5780,10 +5811,10 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 							foreignNames.put(H.E, H.name);
 						}
 					if((H.E instanceof MOB) && (!((MOB)H.E).isPlayer()))
-						handedOver((MOB)H.E);
+						mpcpHandOverLocal((MOB)H.E);
 					else
 					if(H.E instanceof Item)
-						handedOver((Item)H.E);
+						mpcpHandOverLocal((Item)H.E);
 				}
 				else
 					Log.errOut("MPCP/Foreign", "'" + H.E.name() + "' was not confirmed by " + key + "; leaving it here.");
@@ -5800,7 +5831,7 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 		}
 	}
 
-	public static void receivedAck(final MiniJSON.JSONObject doc) throws MiniJSON.MJSONException
+	public static void mpcpReceivedAck(final MiniJSON.JSONObject doc) throws MiniJSON.MJSONException
 	{
 		final String seq = doc.containsKey("foreign_ack") ? doc.getCheckedString("foreign_ack") : "";
 		if(seq.length() == 0)
@@ -5817,7 +5848,7 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 		}
 	}
 
-	protected static String idFor(final Environmental E)
+	protected static String mpcpKnownName(final Environmental E)
 	{
 		synchronized(foreignNames)
 		{
@@ -5825,31 +5856,30 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 			if((known != null) && (known.length() > 0))
 				return known;
 		}
-		return transferIDOf(E);
+		return mpcpTransferName(E);
 	}
 
-	protected static String transferIDOf(final Environmental E)
+	public static String mpcpTransferName(final Environmental E)
 	{
 		if(E == null)
 			return "";
-		final String known = findID(E);
+		final String known = mpcpTokenOf(E);
 		if(known.length() > 0)
 			return known;
 		final String id = "f" + UUID.randomUUID().toString();
-		final Link L = linkOf("", 0, id, E.Name(), E instanceof Rideable);
+		final Link L = mpcpLinkOf("", 0, id, E.Name(), E instanceof Rideable);
 		if(L != null)
 			L.real = E;
 		return id;
 	}
 
-	protected static String transferID(final Environmental E)
+	@Override
+	public boolean sendMPCPForeignTransfer(final Environmental E, final Room foreignRoom, final Room home, final String host, final int port)
 	{
-		return transferIDOf(E);
-	}
-
-	public boolean sendForeign(final Environmental E, final Room foreignRoom, final Room home, final String host, final int port)
-	{
-		if((E == null) || (host == null) || (host.length() == 0) || (port <= 0))
+		if((E == null)
+		||(host == null)
+		||(host.length() == 0)
+		||(port <= 0))
 			return false;
 		if((E instanceof MOB) && ((MOB)E).isPlayer())
 		{
@@ -5858,6 +5888,7 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 				return false;
 			CMLib.threads().scheduleRunnable(new Runnable()
 			{
+				@Override
 				public void run()
 				{
 					new PlayerTransfer(M, foreignRoom, home, host, port).run();
@@ -5865,32 +5896,36 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 			}, 100);
 			return true;
 		}
-		return requestForeignTransfer(E, host, port, foreignRoom, new HashSet<MOB>(), null);
+		return mpcpRequestTransfer(E, host, port, foreignRoom, new HashSet<MOB>(), null);
 	}
 
-	protected static boolean requestForeignTransfer(final Environmental E, final String host, final int port, final Room foreignRoom, final Set<MOB> sent)
+	protected static boolean mpcpRequestTransfer(final Environmental E, final String host, final int port, final Room foreignRoom, final Set<MOB> sent)
 	{
-		return requestForeignTransfer(E, host, port, foreignRoom, sent, null);
+		return mpcpRequestTransfer(E, host, port, foreignRoom, sent, null);
 	}
 
-	protected static boolean requestForeignTransfer(final Environmental E, final String host, final int port, final Room foreignRoom, final Set<MOB> sent, final MOB carrierHint)
+	protected static boolean mpcpRequestTransfer(final Environmental E, final String host, final int port, final Room foreignRoom, final Set<MOB> sent, final MOB carrierHint)
 	{
-		if((E == null) || (host.length()==0) || (port <= 0))
+		if((E == null)
+		||(host.length()==0)
+		||(port <= 0))
 			return false;
-		if(isInert((E instanceof MOB) ? (MOB)E : null))
+		if(mpcpIsHeldCopy((E instanceof MOB) ? (MOB)E : null))
 			return true;
 		if(E instanceof MOB)
 		{
 			final MOB M = (MOB)E;
 			final Rideable ride = M.riding();
-			if((ride instanceof Boardable) && (ride.Name().equalsIgnoreCase(M.Name())) && (ride != E))
+			if((ride instanceof Boardable)
+			&&(ride.Name().equalsIgnoreCase(M.Name()))
+			&&(ride != E))
 			{
 				if(sent.add(M))
-					requestForeignTransfer((Environmental)ride, host, port, foreignRoom, sent, carrierHint);
+					mpcpRequestTransfer((Environmental)ride, host, port, foreignRoom, sent, carrierHint);
 				return true;
 			}
 		}
-		final String handKey = (transferIDOf(E).toLowerCase() + "|" + host + ":" + port + "|" + ((foreignRoom == null) ? "" : foreignRoom.roomID()));
+		final String handKey = (mpcpTransferName(E).toLowerCase() + "|" + host + ":" + port + "|" + ((foreignRoom == null) ? "" : foreignRoom.roomID()));
 		synchronized(handed)
 		{
 			final Long lastHand = handed.get(handKey);
@@ -5906,8 +5941,8 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 			final MOB mob = (MOB)E;
 			doc.put("foreign_mob", mob.name());
 			doc.put("foreign_class", CMClass.classID(mob));
-			doc.put("foreign_id", transferID(mob));
-			doc.put("foreign_dbid", dbID(mob));
+			doc.put("foreign_id", mpcpTransferName(mob));
+			doc.put("foreign_dbid", mpcpDatabaseName(mob));
 			doc.put("foreign_text", mob.text());
 			doc.put("foreign_level", Long.valueOf(mob.phyStats().level()));
 			if(mob instanceof Followable)
@@ -5916,7 +5951,7 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 				if(leader instanceof Environmental)
 				{
 					doc.put("foreign_follow", ((Environmental)leader).Name());
-					doc.put("foreign_follow_id", idFor((Environmental)leader));
+					doc.put("foreign_follow_id", mpcpKnownName((Environmental)leader));
 				}
 			}
 		}
@@ -5925,8 +5960,8 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 		{
 			final Item item = (Item)E;
 			doc.put("foreign_item", item.name());
-			doc.put("foreign_id", transferID(item));
-			doc.put("foreign_dbid", dbID(item));
+			doc.put("foreign_id", mpcpTransferName(item));
+			doc.put("foreign_dbid", mpcpDatabaseName(item));
 			doc.put("foreign_class", CMClass.classID(item));
 			doc.put("foreign_text", item.text());
 		}
@@ -5938,7 +5973,7 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 			if(leader instanceof Environmental)
 			{
 				doc.put("foreign_ridden", ((Environmental)leader).Name());
-				doc.put("foreign_ridden_id", idFor((Environmental)leader));
+				doc.put("foreign_ridden_id", mpcpKnownName((Environmental)leader));
 			}
 		}
 		doc.put("foreign_room", ((foreignRoom == null) ? "" : foreignRoom.roomID()));
@@ -5961,7 +5996,9 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 				}
 			}
 		}
-		if((carrier == null) && (E instanceof Rider) && (((Rider)E).riding() instanceof MOB))
+		if((carrier == null)
+		&&(E instanceof Rider)
+		&&(((Rider)E).riding() instanceof MOB))
 		{
 			MOB mounted = (MOB)((Rider)E).riding();
 			for(int c=0;(mounted != null) && (c<64);c++)
@@ -5980,10 +6017,12 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 		&&(carrierHint.session() != null)
 		&&(carrierHint.session().getClientTelnetMode(Session.TELNET_MPCP)))
 			carrier = carrierHint;
-		if((carrier == null) && (E instanceof Rider) && (((Rider)E).riding() instanceof Environmental))
+		if((carrier == null)
+		&&(E instanceof Rider)
+		&&(((Rider)E).riding() instanceof Environmental))
 		{
 			final Environmental mount = (Environmental)((Rider)E).riding();
-			final Link L = linkOf(host, port, transferID(mount), mount.Name(), (mount instanceof Rideable));
+			final Link L = mpcpLinkOf(host, port, mpcpTransferName(mount), mount.Name(), (mount instanceof Rideable));
 			if(L != null)
 			{
 				final Environmental sentBy = (L.rider != null) ? L.rider : L.carrier;
@@ -6039,7 +6078,7 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 			break;
 		}
 		if(carrier == null)
-			carrier = carrierFor(E, carrierHint, host, port);
+			carrier = mpcpCarrierFor(E, carrierHint, host, port);
 		try
 		{
 			Log.debugOut("MPCP/Foreign", "handing over " + CMClass.classID(E) + " '" + E.Name() + "'" 
@@ -6056,17 +6095,19 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 
 		if(E instanceof Rideable)
 		{
-			final Link L = linkOf(host, port, transferID(E), E.Name(), true);
-			if((L != null) && (carrier != null) && (((Rider)carrier).riding() == E))
+			final Link L = mpcpLinkOf(host, port, mpcpTransferName(E), E.Name(), true);
+			if((L != null)
+			&&(carrier != null)
+			&&(((Rider)carrier).riding() == E))
 				L.rider = carrier;
 		}
 		if(carrier != null)
 		{
-			final Link L = linkOf(host, port, transferID(E), E.Name(), (E instanceof Rideable));
+			final Link L = mpcpLinkOf(host, port, mpcpTransferName(E), E.Name(), (E instanceof Rideable));
 			if(L != null)
 				L.carrier = carrier;
 		}
-		handItOver(E, host, port, seq, carrier, doc);
+		mpcpHandOver(E, host, port, seq, carrier, doc);
 		if((E instanceof MOB) && (!sent.add((MOB)E)))
 			return true;
 		if(E instanceof Rider)
@@ -6074,7 +6115,7 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 			final Rideable ridden = ((Rider)E).riding();
 			if((ridden instanceof Environmental)
 			&&(!(ridden instanceof MOB) || (!((MOB)ridden).isPlayer())))
-				requestForeignTransfer((Environmental)ridden, host, port, foreignRoom, sent);
+				mpcpRequestTransfer((Environmental)ridden, host, port, foreignRoom, sent);
 		}
 		if(E instanceof MOB)
 		{
@@ -6083,11 +6124,13 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 			for(final Enumeration<Pair<MOB,Short>> f = mob.followers(); f.hasMoreElements(); )
 			{
 				final MOB fol = f.nextElement().first;
-				if((fol != null) && (!fol.isPlayer()) && (!fol.amDestroyed()))
+				if((fol != null)
+				&&(!fol.isPlayer())
+				&&(!fol.amDestroyed()))
 					pack.add(fol);
 			}
 			for(final MOB fol : pack)
-				requestForeignTransfer(fol, host, port, foreignRoom, sent);
+				mpcpRequestTransfer(fol, host, port, foreignRoom, sent);
 		}
 		if(E instanceof Boardable)
 		{
@@ -6111,12 +6154,12 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 			for(final MOB M : aboard)
 			{
 				if(!M.isPlayer())
-					requestForeignTransfer(M, host, port, foreignRoom, sent, carrier);
+					mpcpRequestTransfer(M, host, port, foreignRoom, sent, carrier);
 			}
 			for(final MOB M : aboard)
 			{
 				if(M.isPlayer())
-					sendPlayerLater(M, host, port);
+					mpcpSendPlayerAfterPack(M, host, port);
 			}
 		}
 		if(E instanceof Rideable)
@@ -6126,26 +6169,28 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 			for(int r=0;r<ridden.numRiders();r++)
 			{
 				final Rider rider = ridden.fetchRider(r);
-				if((rider instanceof MOB) && (!((MOB)rider).isPlayer()) && (!((MOB)rider).amDestroyed()))
+				if((rider instanceof MOB)
+				&&(!((MOB)rider).isPlayer())
+				&&(!((MOB)rider).amDestroyed()))
 				{
 					final MOB M = (MOB)rider;
 					final Rideable ride = M.riding();
 					if((ride instanceof Boardable) && (ride.Name().equalsIgnoreCase(M.Name())))
 					{
 						if(ride != E)
-							requestForeignTransfer((Environmental)ride, host, port, foreignRoom, sent, carrier);
+							mpcpRequestTransfer((Environmental)ride, host, port, foreignRoom, sent, carrier);
 						continue;
 					}
 					riders.add(rider);
 				}
 			}
 			for(final Rider rider : riders)
-				requestForeignTransfer((Environmental)rider, host, port, foreignRoom, sent, carrier);
+				mpcpRequestTransfer((Environmental)rider, host, port, foreignRoom, sent, carrier);
 		}
 		return true;
 	}
 
-	protected static Environmental boardableOf(final Environmental E)
+	protected static Environmental mpcpBoardableOf(final Environmental E)
 	{
 		final Room R = CMLib.map().roomLocation(E);
 		final Area A = (R == null) ? null : R.getArea();
@@ -6155,7 +6200,7 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 		return (I instanceof Environmental) ? (Environmental)I : (Environmental)A;
 	}
 
-	protected static void sendPlayerLater(final MOB mob, final String host, final int port)
+	protected static void mpcpSendPlayerAfterPack(final MOB mob, final String host, final int port)
 	{
 		final Session S = mob.session();
 		if(S == null)
@@ -6166,7 +6211,7 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 			public void run()
 			{
 				final long deadline = System.currentTimeMillis() + (ACK_MS * 6);
-				while(handsPending(host, port) && (System.currentTimeMillis() < deadline))
+				while(mpcpHandsPending(host, port) && (System.currentTimeMillis() < deadline))
 				{
 					try
 					{
@@ -6183,34 +6228,52 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 		}, 100);
 	}
 
-	public static Room aboardRoom(final Room R, final MiniJSON.JSONObject doc) throws MiniJSON.MJSONException
+	public static Room mpcpAboardRoom(final Room R, final MiniJSON.JSONObject doc) throws MiniJSON.MJSONException
 	{
 		if((doc == null) || (!doc.containsKey("foreign_aboard")))
 			return R;
 		final String shipID = doc.getCheckedString("foreign_aboard");
-		Environmental ship = realFor(shipID);
+		Environmental ship = null;
+		synchronized(links)
+		{
+			for(final Link L : links.values())
+			{
+				if((L.id != null)
+				&&(L.id.equalsIgnoreCase(shipID))
+				&&(L.real != null)
+				&&(!((L.real instanceof MOB) && (((MOB)L.real).amDestroyed()))))
+				{
+					ship = L.real;
+					break;
+				}
+			}
+		}
 		if((ship == null) && (R != null))
-			ship = findNamed(R, shipID);
+			ship = mpcpFindNamed(R, shipID);
 		if(!(ship instanceof Boardable))
 			return R;
 		final Area interior = ((Boardable)ship).getArea();
 		if(interior == null)
 			return R;
+		final String firstRoomID = interior.Name() + "#0";
+		Room first = interior.getRoom(firstRoomID);
+		if(first != null)
+			return first;
 		final Enumeration<Room> rooms = interior.getProperMap();
 		return rooms.hasMoreElements() ? rooms.nextElement() : R;
 	}
 
-	public static boolean putAboardTie(final MiniJSON.JSONObject doc, final Environmental E, final String host, final int port)
+	public static boolean mpcpPutAboardTie(final MiniJSON.JSONObject doc, final Environmental E, final String host, final int port)
 			throws MiniJSON.MJSONException
 	{
-		final Environmental ship = boardableOf(E);
+		final Environmental ship = mpcpBoardableOf(E);
 		if(ship == null)
 			return false;
-		doc.put("foreign_aboard", transferID(ship, host, port));
+		doc.put("foreign_aboard", mpcpTransferName(ship));
 		return true;
 	}
 
-	protected static void handedOver(final Item item)
+	protected static void mpcpHandOverLocal(final Item item)
 	{
 		final Room R = CMLib.map().roomLocation(item);
 		CMLib.map().registerWorldObjectDestroyed(((R == null) ? null : R.getArea()), R, item);
@@ -6225,7 +6288,7 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 		}, 1000);
 	}
 
-	protected static MOB carrierFor(final Environmental E, final MOB hint, final String host, final int port)
+	protected static MOB mpcpCarrierFor(final Environmental E, final MOB hint, final String host, final int port)
 	{
 		if(E instanceof Rider)
 		{
@@ -6243,7 +6306,7 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 			}
 			if(mount != null)
 			{
-				final Link L = linkOf(host, port, transferID(mount), mount.Name(), (mount instanceof Rideable));
+				final Link L = mpcpLinkOf(host, port, mpcpTransferName(mount), mount.Name(), (mount instanceof Rideable));
 				if(L != null)
 				{
 					final Environmental sentBy = (L.rider != null) ? L.rider : L.carrier;
@@ -6262,13 +6325,15 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 				final Rider rider = mounted.fetchRider(r);
 				if(rider instanceof Environmental)
 				{
-					final MOB sentBy = carrierFor((Environmental)rider, null, host, port);
+					final MOB sentBy = mpcpCarrierFor((Environmental)rider, null, host, port);
 					if(sentBy != null)
 						return sentBy;
 				}
 			}
 		}
-		if((hint != null) && (hint.session() != null) && (hint.session().getClientTelnetMode(Session.TELNET_MPCP)))
+		if((hint != null)
+		&&(hint.session() != null)
+		&&(hint.session().getClientTelnetMode(Session.TELNET_MPCP)))
 			return hint;
 		if(E instanceof Boardable)
 		{
@@ -6283,7 +6348,9 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 					for(final Enumeration<MOB> m = I.inhabitants(); m.hasMoreElements(); )
 					{
 						final MOB M = m.nextElement();
-						if((M != null) && (M.session() != null) && (M.session().getClientTelnetMode(Session.TELNET_MPCP)))
+						if((M != null)
+						&&(M.session() != null)
+						&&(M.session().getClientTelnetMode(Session.TELNET_MPCP)))
 							return M;
 					}
 				}
@@ -6292,31 +6359,11 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 		return null;
 	}
 
-	private static String roomOf(final Environmental E)
+	protected static void mpcpHandOverLocal(final MOB mob)
 	{
-		final Room R = CMLib.map().roomLocation(E);
-		return (R == null) ? "" : R.roomID();
-	}
-
-	protected static ForeignRoom holder = null;
-
-	protected static Room hold(final Environmental E, final Room beside)
-	{
-		if(holder == null)
-			holder = (ForeignRoom)CMClass.getLocale("ForeignRoom");
-		if((holder.getArea() == null) && (beside != null) && (beside.getArea() != null))
-			holder.setArea(beside.getArea());
-		if(E instanceof MOB)
-			((MOB)E).setLocation(holder);
-		else
-		if(E instanceof Item)
-			holder.addItem((Item)E);
-		return holder;
-	}
-
-	protected static void handedOver(final MOB mob)
-	{
-		if(mob.amDestroyed()||mob.location()==null||mob.isPlayer())
+		if(mob.amDestroyed()
+		||mob.location()==null
+		||mob.isPlayer())
 			return;
 		mob.basePhyStats().setRejuv(PhyStats.NO_REJUV);
 		final MOB leader = mob.amFollowing();
@@ -6328,11 +6375,19 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 			copy.setMiscText(mob.text());
 			copy.basePhyStats().setRejuv(PhyStats.NO_REJUV);
 			copy.phyStats().setRejuv(PhyStats.NO_REJUV);
-			hold(copy, mob.location());
+			if(holder == null)
+				holder = (ForeignRoom)CMClass.getLocale("ForeignRoom");
+			if((holder.getArea() == null)
+			&&(mob.location() != null)
+			&&(mob.location().getArea() != null))
+				holder.setArea(mob.location().getArea());
+			copy.setLocation(holder);
 			mob.setFollowing(null);
 		}
 		mob.destroy();
-		if((leader != null) && (copy != null) && (!leader.amDestroyed()))
+		if((leader != null)
+		&&(copy != null)
+		&&(!leader.amDestroyed()))
 		{
 			copy.setFollowing(null);
 			leader.addFollower(copy, order);
@@ -6340,61 +6395,8 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 		}
 	}
 
-	protected static void dropForeignCopy(final MOB leader, final MOB arrived)
-	{
-		for(int f=leader.numFollowers()-1;f>=0;f--)
-		{
-			final MOB fol = leader.fetchFollower(f);
-			if((fol == null) || (fol == arrived))
-				continue;
-			if((!CMClass.classID(fol).equalsIgnoreCase(CMClass.classID(arrived)))
-			|| (!fol.Name().equalsIgnoreCase(arrived.Name())))
-				continue;
-			if((!isInert(fol)) || isInert(arrived))
-				continue;
-			inertCopies.remove(fol);
-			leader.delFollower(fol);
-			if(!fol.amDestroyed())
-				fol.destroy();
-		}
-	}
 
-
-	public static List<MOB> detachForeignCopies(final MOB M)
-	{
-		final List<MOB> copies=new ArrayList<MOB>();
-		if(M == null)
-			return copies;
-		for(int f=M.numFollowers()-1;f>=0;f--)
-		{
-			final MOB fol=M.fetchFollower(f);
-			if((fol != null) && isInert(fol))
-			{
-				M.delFollower(fol);
-				copies.add(0, fol);
-			}
-		}
-		return copies;
-	}
-
-	public static void reattachForeignCopies(final MOB M, final List<MOB> copies)
-	{
-		if((M == null) || (copies == null))
-			return;
-		for(final MOB fol : copies)
-			M.addFollower(fol, -1);
-	}
-
-	public static void makeReal(final MOB M)
-	{
-		if(M == null)
-			return;
-		inertCopies.remove(M);
-		if(M.location() instanceof ForeignRoom)
-			M.setLocation(null);
-	}
-
-	protected static boolean isInert(final MOB M)
+	protected static boolean mpcpIsHeldCopy(final MOB M)
 	{
 		if(M == null)
 			return false;
@@ -6403,11 +6405,6 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 		if(M.location() instanceof ForeignRoom)
 			return true;
 		return (M.location() == null) && (!M.isPlayer());
-	}
-
-	public static boolean isForeignCopy(final MOB M)
-	{
-		return isInert(M);
 	}
 
 	protected static class Link
@@ -6434,36 +6431,7 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 	}
 
 
-	public static String transferID(final Environmental E, final String host, final int port)
-	{
-		if(E == null)
-			return "";
-		final String known = findID(E);
-		if(known.length() > 0)
-			return known;
-		final String id = "f" + UUID.randomUUID().toString();
-		final Link L = linkOf(host, port, id, E.Name(), E instanceof Rideable);
-		if(L != null)
-			L.real = E;
-		return id;
-	}
-
-	protected static Environmental realFor(final String id)
-	{
-		if((id == null) || (id.length() == 0))
-			return null;
-		synchronized(links)
-		{
-			for(final Link L : links.values())
-			{
-				if((L.id != null) && (L.id.equalsIgnoreCase(id)) && (L.real != null) && (!gone(L.real)))
-					return L.real;
-			}
-		}
-		return null;
-	}
-
-	protected static String findID(final Environmental E)
+	protected static String mpcpTokenOf(final Environmental E)
 	{
 		synchronized(links)
 		{
@@ -6478,7 +6446,7 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 
 
 
-	protected static Link linkOf(final String host, final int port, final String id, final String name, final boolean rideable)
+	protected static Link mpcpLinkOf(final String host, final int port, final String id, final String name, final boolean rideable)
 	{
 		if((id == null) || (id.length() == 0))
 			return null;
@@ -6494,12 +6462,7 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 		}
 	}
 
-	protected static boolean gone(final Environmental E)
-	{
-		return (E == null) || ((E instanceof MOB) && (((MOB)E).amDestroyed()));
-	}
-
-	protected static boolean same(final Physical P, final String name, final String id)
+	protected static boolean mpcpSameThing(final Physical P, final String name, final String id)
 	{
 		if((P == null) || (!P.Name().equalsIgnoreCase(name)))
 			return false;
@@ -6508,15 +6471,19 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 		if(P instanceof DBIdentifiable)
 		{
 			final String dbid = ((DBIdentifiable)P).databaseID();
-			if((dbid != null) && (dbid.length() > 0) && (dbid.equalsIgnoreCase(id)))
+			if((dbid != null)
+			&&(dbid.length() > 0)
+			&&(dbid.equalsIgnoreCase(id)))
 				return true;
 		}
-		return id.equalsIgnoreCase(findID(P));
+		return id.equalsIgnoreCase(mpcpTokenOf(P));
 	}
 
-	protected static Environmental findNamed(final Room R, final String id)
+	protected static Environmental mpcpFindNamed(final Room R, final String id)
 	{
-		if((R == null) || (id == null) || (id.length() == 0))
+		if((R == null)
+		||(id == null)
+		||(id.length() == 0))
 			return null;
 		for(final Enumeration<MOB> e = R.inhabitants(); e.hasMoreElements(); )
 		{
@@ -6533,72 +6500,65 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 		return null;
 	}
 
-	protected static Environmental findHere(final Room R, final String name, final String id)
-	{
-		if(R == null)
-			return null;
-		for(final Enumeration<MOB> e = R.inhabitants(); e.hasMoreElements(); )
-		{
-			final MOB M = e.nextElement();
-			if(same(M, name, id))
-				return M;
-		}
-		for(final Enumeration<Item> e = R.items(); e.hasMoreElements(); )
-		{
-			final Item I = e.nextElement();
-			if(same(I, name, id))
-				return I;
-		}
-		return null;
-	}
-
-	protected static Environmental placeholder(final String host, final int port, final String name, final String id, final boolean rideable)
-	{
-		final Physical P = rideable ? (Physical)CMClass.getItem("ForeignRideable") : (Physical)CMClass.getMOB("ForeignMOB");
-		if(P == null)
-			return null;
-		P.setName(name);
-		P.basePhyStats().setLevel(1);
-		P.recoverPhyStats();
-		if(P instanceof ForeignObject)
-			((ForeignObject)P).setForeignHost(host, port);
-		if(P instanceof DBIdentifiable)
-			((DBIdentifiable)P).setDatabaseID(id);
-		Log.debugOut("MPCP/Foreign", "standing in for '" + name + "' (" + id + ") from " + host + ":" + port
-				+ " @" + Integer.toHexString(System.identityHashCode(P)));
-		return P;
-	}
-
-	protected static Environmental resolve(final Environmental arrived, final Room R, final String host, final int port,
+	protected static Environmental mpcpResolve(final Environmental arrived, final Room R, final String host, final int port,
 			final String name, final String id, final boolean rideable, final boolean floating)
 	{
-		final Link L = linkOf(host, port, id, name, rideable);
+		final Link L = mpcpLinkOf(host, port, id, name, rideable);
 		if(L == null)
 			return null;
 		synchronized(L)
 		{
 			if(L.real != null)
 			{
-				if(!gone(L.real))
+				if(!((L.real instanceof MOB) && (((MOB)L.real).amDestroyed())))
 					return L.real;
 				L.real = null;
 			}
-			final Environmental named = findNamed(R, id);
+			final Environmental named = mpcpFindNamed(R, id);
 			if(named != null)
 			{
 				L.real = named;
 				return named;
 			}
-			final Environmental here = findHere(R, name, id);
-			if(here != null)
+			if(R != null)
 			{
-				L.real = here;
-				return here;
+				for(final Enumeration<MOB> e = R.inhabitants(); e.hasMoreElements(); )
+				{
+					final MOB M = e.nextElement();
+					if(mpcpSameThing(M, name, id))
+					{
+						L.real = M;
+						return M;
+					}
+				}
+				for(final Enumeration<Item> e = R.items(); e.hasMoreElements(); )
+				{
+					final Item I = e.nextElement();
+					if(mpcpSameThing(I, name, id))
+					{
+						L.real = I;
+						return I;
+					}
+				}
 			}
 			if(!floating)
 				return null;
 			if(L.placeholder == null)
-				L.placeholder = placeholder(host, port, name, id, rideable);
+			{
+				final Physical P = rideable ? (Physical)CMClass.getItem("ForeignRideable") : (Physical)CMClass.getMOB("ForeignMOB");
+				if(P == null)
+					return null;
+				P.setName(name);
+				P.basePhyStats().setLevel(1);
+				P.recoverPhyStats();
+				if(P instanceof ForeignObject)
+					((ForeignObject)P).setForeignHost(host, port);
+				if(P instanceof DBIdentifiable)
+					((DBIdentifiable)P).setDatabaseID(id);
+				Log.debugOut("MPCP/Foreign", "standing in for '" + name + "' (" + id + ") from " + host + ":" + port
+						+ " @" + Integer.toHexString(System.identityHashCode(P)));
+				L.placeholder = P;
+			}
 			if(L.placeholder == null)
 				return null;
 			if((arrived != null) && (L.placeholder != arrived))
@@ -6619,10 +6579,12 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 		}
 	}
 
-	protected static void takeOver(final Link L, final Environmental arrived)
+	protected static void mpcpTakeOver(final Link L, final Environmental arrived)
 	{
 		final Environmental P = (L == null) ? null : L.placeholder;
-		if((P == null) || (arrived == null) || (P == arrived))
+		if((P == null)
+		||(arrived == null)
+		||(P == arrived))
 			return;
 		synchronized(L)
 		{
@@ -6631,7 +6593,7 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 			L.holders.clear();
 			for(final Environmental H : holders)
 			{
-				if(gone(H))
+				if((H == null) || ((H instanceof MOB) && (((MOB)H).amDestroyed())))
 					continue;
 				if((H instanceof Rider) && (((Rider)H).riding() == P))
 					((Rider)H).setRiding((arrived instanceof Rideable) ? (Rideable)arrived : null);
@@ -6686,7 +6648,7 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 		P.destroy();
 	}
 
-	public static void registerArrival(final Environmental E, final String host, final int port, final MiniJSON.JSONObject doc)
+	public static void mpcpRegisterArrival(final Environmental E, final String host, final int port, final MiniJSON.JSONObject doc)
 	throws MiniJSON.MJSONException
 	{
 		if((E == null) || (doc == null))
@@ -6699,24 +6661,24 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 			if((have == null) || (have.length() == 0))
 				((DBIdentifiable)E).setDatabaseID(dbid);
 		}
-		final Link L = linkOf(host, port, id, E.Name(), E instanceof Rideable);
+		final Link L = mpcpLinkOf(host, port, id, E.Name(), E instanceof Rideable);
 		if(L == null)
 			return;
 		synchronized(L)
 		{
 			L.real = E;
 			if(L.placeholder != null)
-				takeOver(L, E);
+				mpcpTakeOver(L, E);
 		}
 	}
 
-	public static boolean putMountTie(final MiniJSON.JSONObject doc, final Environmental E, final String host, final int port)
+	public static boolean mpcpPutMountTie(final MiniJSON.JSONObject doc, final Environmental E, final String host, final int port)
 	{
 		final Rideable riding = ((E instanceof Rider) && (((Rider)E).riding() instanceof Environmental)) ? ((Rider)E).riding() : null;
 		if(riding != null)
 		{
 			doc.put("foreign_ridden", ((Environmental)riding).Name());
-			doc.put("foreign_ridden_id", transferID((Environmental)riding, host, port));
+			doc.put("foreign_ridden_id", mpcpTransferName((Environmental)riding));
 			return true;
 		}
 		for(final Link L : links.values())
@@ -6731,12 +6693,12 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 		return false;
 	}
 
-	public static void linkArrival(final Room R, final Environmental E, final String host, final int port,
+	public static void mpcpLinkArrival(final Room R, final Environmental E, final String host, final int port,
 			final MiniJSON.JSONObject doc, final boolean floating) throws MiniJSON.MJSONException
 	{
 		if((E == null) || (doc == null))
 			return;
-		registerArrival(E, host, port, doc);
+		mpcpRegisterArrival(E, host, port, doc);
 		final String followName = doc.containsKey("foreign_follow") ? doc.getCheckedString("foreign_follow") : "";
 		final String followID = doc.containsKey("foreign_follow_id") ? doc.getCheckedString("foreign_follow_id") : "";
 		final String riddenName = doc.containsKey("foreign_ridden") ? doc.getCheckedString("foreign_ridden") : "";
@@ -6745,15 +6707,29 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 				+ " follow='" + followName + "' (" + followID + ") ridden='" + riddenName + "' (" + riddenID + ")");
 		if((followName.length() > 0) && (E instanceof MOB))
 		{
-			final Link L = linkOf(host, port, followID, followName, false);
+			final Link L = mpcpLinkOf(host, port, followID, followName, false);
 			if(L != null)
 			synchronized(L)
 			{
-				final Environmental leader = resolve(E, R, host, port, followName, followID, false, floating);
+				final Environmental leader = mpcpResolve(E, R, host, port, followName, followID, false, floating);
 				if((leader instanceof MOB) && (leader != E))
 				{
 					((MOB)E).setFollowing((MOB)leader);
-					dropForeignCopy((MOB)leader, (MOB)E);
+					for(int f=((MOB)leader).numFollowers()-1;f>=0;f--)
+					{
+						final MOB fol = ((MOB)leader).fetchFollower(f);
+						if((fol == null) || (fol == ((MOB)E)))
+							continue;
+						if((!CMClass.classID(fol).equalsIgnoreCase(CMClass.classID((MOB)E)))
+						|| (!fol.Name().equalsIgnoreCase(((MOB)E).Name())))
+							continue;
+						if((!mpcpIsHeldCopy(fol)) || mpcpIsHeldCopy((MOB)E))
+							continue;
+						inertCopies.remove(fol);
+						((MOB)leader).delFollower(fol);
+						if(!fol.amDestroyed())
+							fol.destroy();
+					}
 					Log.debugOut("MPCP/Foreign", "follow set '" + E.Name() + "' -> '" + leader.Name()
 							+ "' follows=" + ((((MOB)E).amFollowing() == null) ? "null" : ((MOB)E).amFollowing().Name())
 							+ " listed=" + ((MOB)leader).isFollowedBy((MOB)E)
@@ -6763,11 +6739,11 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 		}
 		if((riddenName.length() > 0) && (E instanceof Rider))
 		{
-			final Link L = linkOf(host, port, riddenID, riddenName, true);
+			final Link L = mpcpLinkOf(host, port, riddenID, riddenName, true);
 			if(L != null)
 			synchronized(L)
 			{
-				final Environmental mount = resolve(E, R, host, port, riddenName, riddenID, true, floating);
+				final Environmental mount = mpcpResolve(E, R, host, port, riddenName, riddenID, true, floating);
 				if((mount instanceof Rideable) && (mount != E))
 				{
 					((Rider)E).setRiding((Rideable)mount);

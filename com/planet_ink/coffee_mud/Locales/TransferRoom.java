@@ -68,7 +68,7 @@ public class TransferRoom extends ThinRoom implements ForeignObject
 	{
 		if(!canTransfer(mob))
 			return false;
-		return CMLib.protocol().sendForeign(mob, this, mob.location(), targetHost, targetPort);
+		return CMLib.protocol().sendMPCPForeignTransfer(mob, this, mob.location(), targetHost, targetPort);
 	}
 
 	@Override
@@ -82,7 +82,7 @@ public class TransferRoom extends ThinRoom implements ForeignObject
 			Log.debugOut("MPCP/Foreign", "ok "+mob.Name()+" can="+canTransfer(mob)+" player="+mob.isPlayer());
 			if(!canTransfer(mob))
 				return false;
-			CMLib.protocol().sendForeign(mob, this, mob.location(), targetHost, targetPort);
+			CMLib.protocol().sendMPCPForeignTransfer(mob, this, mob.location(), targetHost, targetPort);
 		}
 		return super.okMessage(myHost, msg);
 	}
@@ -116,7 +116,7 @@ public class TransferRoom extends ThinRoom implements ForeignObject
 			final Room from = mob.location();
 			mob.setLocation(this);
 			if(canTransfer(mob))
-				CMLib.protocol().sendForeign(mob, this, from, targetHost, targetPort);
+				CMLib.protocol().sendMPCPForeignTransfer(mob, this, from, targetHost, targetPort);
 			return;
 		}
 		if(!requestTransfer(mob))
@@ -162,7 +162,7 @@ public class TransferRoom extends ThinRoom implements ForeignObject
 		if(owner instanceof MOB)
 			requestTransfer((MOB)owner);
 		else
-			CMLib.protocol().sendForeign(item, this, null, targetHost, targetPort);
+			CMLib.protocol().sendMPCPForeignTransfer(item, this, null, targetHost, targetPort);
 	}
 
 	@Override
@@ -170,7 +170,7 @@ public class TransferRoom extends ThinRoom implements ForeignObject
 	{
 		Log.debugOut("MPCP/Foreign", "addItem '" + ((item==null)?"null":item.Name()) + "' into " + roomID());
 		if(item != null)
-			CMLib.protocol().sendForeign(item, this, null, targetHost, targetPort);
+			CMLib.protocol().sendMPCPForeignTransfer(item, this, null, targetHost, targetPort);
 	}
 
 	@Override
