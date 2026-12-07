@@ -85,6 +85,29 @@ public class ProxyCtl extends StdCommand
 						mob.tell(CMLib.lister().build2ColTable(mob, new IteratorEnumeration<String>(cols.iterator())));
 					}
 					else
+					if(command.equalsIgnoreCase("listservers")
+					&&(obj.containsKey("servers")))
+					{
+						final Object[] objs = obj.getCheckedArray("servers");
+						if(objs.length==0)
+							mob.tell(L("No proxy servers are registered."));
+						for(final Object o : objs)
+						{
+							if(o instanceof MiniJSON.JSONObject)
+							{
+								final MiniJSON.JSONObject jobj = (MiniJSON.JSONObject)o;
+								if((jobj.get("proxy_port") != null)
+								&& (jobj.get("target_host") != null)
+								&& (jobj.get("target_port") != null))
+									mob.tell(L("Proxy port @x1 -> @x2:@x3 (@x4 sessions)",
+										jobj.get("proxy_port").toString(),
+										jobj.get("target_host").toString(),
+										jobj.get("target_port").toString(),
+										(jobj.get("sessions") == null) ? "?" : jobj.get("sessions").toString()));
+							}
+						}
+					}
+					else
 					if(command.equalsIgnoreCase("message") && obj.containsKey("message"))
 						mob.tell(L("The proxy server said: @x1",obj.getCheckedString("message")));
 					else
@@ -161,12 +184,15 @@ public class ProxyCtl extends StdCommand
 			final MiniJSON.JSONObject obj = new MiniJSON.JSONObject();
 			obj.put("password", password);
 			obj.putAll(CMParms.parseEQParms(CMParms.combine(commands,2)));
+			final List<String> upperKeys = new ArrayList<String>();
 			for(final String key : obj.keySet())
 				if(CMStrings.isUpperCase(key))
-				{
-					obj.put(key.toLowerCase(),obj.get(key));
-					obj.remove(key);
-				}
+					upperKeys.add(key);
+			for(final String key : upperKeys)
+			{
+				obj.put(key.toLowerCase(),obj.get(key));
+				obj.remove(key);
+			}
 			mob.session().sendInlineCommand(InProto.MPCP,command, obj.toString());
 		}
 		return false;

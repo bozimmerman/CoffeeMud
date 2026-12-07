@@ -201,7 +201,41 @@ public class MUDProxy
 		 * another mud server known to this proxy.  Routing fields are
 		 * "target_host" and "target_port".
 		 */
-		TRANSFER
+		TRANSFER,
+		/**
+		 * ADDSERVER (mud->proxy): Registers a new managed server with this
+		 * proxy, so that players may be routed to it, and so that it may become
+		 * a TRANSFER or FORWARD target.  Requires the control password.  The
+		 * registration is held in memory only, and is lost when the proxy
+		 * reboots.
+		 * Parameters:
+		 * "proxy_port": long port for players to connect to
+		 * "target_host": string ip of the new server
+		 * "target_port": long port of the new server
+		 * "bind_new": boolean, whether to start listening on proxy_port when it
+		 *             is not already one of the configured proxy ports
+		 */
+		ADDSERVER,
+		/**
+		 * DELSERVER (mud->proxy): Removes a managed server that was previously
+		 * registered with ADDSERVER, so that players are no longer routed to it.
+		 * Requires the control password.  When no managed servers remain on the
+		 * proxy port, the proxy stops listening on that port.  Any connection
+		 * already open to the removed server is left alone.  Nothing is
+		 * persisted, so a reboot restores the configured servers only.
+		 * Parameters:
+		 * "proxy_port": long port for players to connect to
+		 * "target_host": string ip of the server to remove
+		 * "target_port": long port of the server to remove
+		 */
+		DELSERVER,
+		/**
+		 * LISTSERVERS (mud->proxy): Lists every managed server this proxy knows
+		 * about, including the ones registered with ADDSERVER at runtime, along
+		 * with the number of live sessions currently connected to each.  Requires
+		 * the control password.
+		 */
+		LISTSERVERS
 	}
 
 	/**
@@ -1045,6 +1079,162 @@ public class MUDProxy
 	}
 
 	/**
+	 * Registers a new managed server with this proxy at runtime.  The new
+	 * registration lives in memory only, and is lost when the proxy reboots.
+	 * When the given proxy port is not already being listened on, a new
+	 * listener is bound for it, but only when bindNew is true.
+	 *
+	 * @param proxyPort the port players connect to for this server
+	 * @param host the host of the new managed server
+	 * @param targetPort the port of the new managed server
+	 * @param bindNew true to start listening on proxyPort when needed
+	 * @param key the selection key of the requesting connection
+	 * @param context the connection context of the requesting connection
+	 * @throws IOException if the response cannot be sent
+	 */
+	private static void addManagedServer(final int proxyPort, final String host, final int targetPort, final boolean bindNew, final SelectionKey key, final MUDProxy context)
+		throws IOException
+	{
+		final Integer proxyI = Integer.valueOf(proxyPort);
+		final Pair<String,Integer> target = getPort(host, Integer.valueOf(targetPort));
+		final PairList<String,Integer> managed = portMap.get(proxyI);
+		if(managed != null)
+		{
+			synchronized(managed)
+			{
+				for(final Pair<String,Integer> p : managed)
+				{
+					if((p.second.intValue()==targetPort)
+					&&(p.first.equalsIgnoreCase(host)))
+					{
+						sendMPCPMsg(key, context, "ADDSERVER: "+host+":"+targetPort+" is already managed on proxy port "+proxyPort+".");
+						return;
+					}
+				}
+				managed.add(target);
+			}
+			Log.sysOut("MPCP","ADDSERVER: added "+host+":"+targetPort+" to proxy port "+proxyPort);
+			sendMPCPMsg(key, context, "ADDSERVER: added "+host+":"+targetPort+" to proxy port "+proxyPort+".");
+			return;
+		}
+		if(!bindNew)
+		{
+			sendMPCPMsg(key, context, "ADDSERVER: proxy port "+proxyPort+" is not listening; add bind_new=true to start it.");
+			return;
+		}
+		final PairList<String,Integer> newManaged = new PairVector<String,Integer>();
+		newManaged.add(target);
+		portMap.put(proxyI, newManaged);
+		synchronized(runnables)
+		{
+			runnables.add(new Runnable()
+			{
+				@Override
+				public void run()
+				{
+					try
+					{
+						final ServerSocketChannel serverChannel = ServerSocketChannel.open();
+						serverChannel.configureBlocking(false);
+						serverChannel.bind(new InetSocketAddress(proxyPort));
+						serverChannel.register(selector, SelectionKey.OP_ACCEPT);
+						Log.sysOut("MPCP","ADDSERVER: now listening on port "+proxyPort+" -> "+host+":"+targetPort);
+					}
+					catch(final Exception e)
+					{
+						portMap.remove(proxyI, newManaged);
+						Log.errOut("MPCP/ADDSERVER", e);
+					}
+				}
+			});
+			selector.wakeup();
+		}
+		sendMPCPMsg(key, context, "ADDSERVER: opening proxy port "+proxyPort+" for "+host+":"+targetPort+".");
+	}
+
+	/**
+	 * Removes a managed server from this proxy at runtime, so that players
+	 * are no longer routed to it.  When it was the last managed server on
+	 * the proxy port, the proxy stops listening on that port.  Existing
+	 * connections to the removed server are left alone.
+	 *
+	 * @param proxyPort the port players connect to for this server
+	 * @param host the host of the managed server to remove
+	 * @param targetPort the port of the managed server to remove
+	 * @param key the selection key of the requesting connection
+	 * @param context the connection context of the requesting connection
+	 * @throws IOException if the response cannot be sent
+	 */
+	private static void removeManagedServer(final int proxyPort, final String host, final int targetPort, final SelectionKey key, final MUDProxy context)
+		throws IOException
+	{
+		final Integer proxyI = Integer.valueOf(proxyPort);
+		final PairList<String,Integer> managed = portMap.get(proxyI);
+		if(managed == null)
+		{
+			sendMPCPMsg(key, context, "DELSERVER: proxy port "+proxyPort+" is not listening.");
+			return;
+		}
+		Pair<String,Integer> found = null;
+		synchronized(managed)
+		{
+			for(final Pair<String,Integer> p : managed)
+			{
+				if((p.second.intValue()==targetPort)
+				&&(p.first.equalsIgnoreCase(host)))
+				{
+					found = p;
+					break;
+				}
+			}
+			if(found != null)
+				managed.remove(found);
+		}
+		if(found == null)
+		{
+			sendMPCPMsg(key, context, "DELSERVER: "+host+":"+targetPort+" is not managed on proxy port "+proxyPort+".");
+			return;
+		}
+		Log.sysOut("MPCP","DELSERVER: removed "+host+":"+targetPort+" from proxy port "+proxyPort);
+		sendMPCPMsg(key, context, "DELSERVER: removed "+host+":"+targetPort+" from proxy port "+proxyPort+".");
+		final PairList<String,Integer> lastOne = managed;
+		synchronized(runnables)
+		{
+			runnables.add(new Runnable()
+			{
+				@Override
+				public void run()
+				{
+					synchronized(lastOne)
+					{
+						if(!lastOne.isEmpty())
+							return; // someone added a server back in the meantime
+						portMap.remove(proxyI, lastOne);
+						for(final SelectionKey k : selector.keys())
+						{
+							final Object chan = k.channel();
+							if((chan instanceof ServerSocketChannel)
+							&&(((ServerSocketChannel)chan).socket().getLocalPort()==proxyPort))
+							{
+								k.cancel();
+								try
+								{
+									k.channel().close();
+								}
+								catch(final IOException e)
+								{
+								}
+							}
+						}
+						Log.sysOut("MPCP","DELSERVER: stopped listening on port "+proxyPort);
+					}
+				}
+			});
+			selector.wakeup();
+		}
+	}
+
+	/**
 	 * Handles a "partial" chunk for the given payload field in the given
 	 * packet.  If this packet is a partial, its payload is appended to the
 	 * connection context buffer.
@@ -1166,6 +1356,62 @@ public class MUDProxy
 					{
 						packetDebug = false;
 						sendMPCPMsg(key,context,"Packet debugging turned off.");
+					}
+					else
+						sendMPCPMsg(key,context,"Not authorized.");
+					break;
+				case LISTSERVERS:
+					if(authorized)
+					{
+						// count the mud-facing half of each session, so admins can see the load
+						final SelectionKey controlKey;
+						synchronized(channelPairs)
+						{
+							controlKey = channelPairs.get(key);
+						}
+						final Map<String,Integer> sessionCounts = new HashMap<String,Integer>();
+						for(final SelectionKey k : channelPairs.keySet())
+						{
+							final Object attached = k.attachment();
+							if(!(attached instanceof MUDProxy))
+								continue;
+							final MUDProxy sessProxy = (MUDProxy)attached;
+							if(sessProxy.isClient)
+								continue;
+							if((controlKey != null) && (controlKey.equals(k)))
+								continue; // don't count the connection asking this question
+							final String serverKey = (sessProxy.port.first+":"+sessProxy.port.second.toString()).toLowerCase();
+							final Integer count = sessionCounts.get(serverKey);
+							sessionCounts.put(serverKey, Integer.valueOf((count==null)?1:count.intValue()+1));
+						}
+						final List<MiniJSON.JSONObject> servers = new ArrayList<MiniJSON.JSONObject>();
+						for(final Map.Entry<Integer,PairList<String,Integer>> e : new TreeMap<Integer,PairList<String,Integer>>(portMap).entrySet())
+						{
+							final List<Pair<String,Integer>> targets;
+							synchronized(e.getValue())
+							{
+								targets = new ArrayList<Pair<String,Integer>>(e.getValue());
+							}
+							for(final Pair<String,Integer> target : targets)
+							{
+								final MiniJSON.JSONObject sObj = new MiniJSON.JSONObject();
+								sObj.put("proxy_port", e.getKey());
+								sObj.put("target_host", target.first);
+								sObj.put("target_port", target.second);
+								final Integer count = sessionCounts.get((target.first+":"+target.second.toString()).toLowerCase());
+								sObj.put("sessions", Integer.valueOf((count==null)?0:count.intValue()));
+								servers.add(sObj);
+							}
+						}
+						final MiniJSON.JSONObject robj = new MiniJSON.JSONObject();
+						robj.put("servers", servers.toArray());
+						robj.put("timestamp", Long.valueOf(System.currentTimeMillis()));
+						final byte[] bytes = MUDProxy.makeMPCPPacket(command+" "+robj.toString());
+						synchronized(context.output)
+						{
+							context.output.add(ByteBuffer.wrap(bytes));
+						}
+						handleWrite(key);
 					}
 					else
 						sendMPCPMsg(key,context,"Not authorized.");
@@ -1379,6 +1625,60 @@ public class MUDProxy
 								+ " for " + (durationMs.longValue() / 60000L) + " min(s)");
 						}
 					}
+					break;
+				}
+				case ADDSERVER:
+				{
+					if(!authorized)
+					{
+						sendMPCPMsg(key,context,"Not authorized.");
+						break;
+					}
+					Object o = obj.get("proxy_port");
+					final int newProxyPort = (o!=null)&&CMath.isInteger(o.toString())?CMath.s_int(o.toString()):-1;
+					o = obj.get("target_port");
+					final int newTargetPort = (o!=null)&&CMath.isInteger(o.toString())?CMath.s_int(o.toString()):-1;
+					final String newHost;
+					if(obj.get("target_host") instanceof String)
+						newHost = obj.getCheckedString("target_host").trim();
+					else
+						newHost = "";
+					if((newHost.length()==0)
+					|| (newProxyPort <= 0) || (newProxyPort > 65535)
+					|| (newTargetPort <= 0) || (newTargetPort > 65535))
+					{
+						sendMPCPMsg(key,context,"ADDSERVER: missing or invalid proxy_port/target_host/target_port.");
+						break;
+					}
+					final Object bindObj = obj.get("bind_new");
+					boolean bindNew = (bindObj==null)?false:(bindObj instanceof Boolean)?((Boolean)bindObj).booleanValue():CMath.s_bool(bindObj.toString());
+					addManagedServer(newProxyPort, newHost, newTargetPort, bindNew, key, context);
+					break;
+				}
+				case DELSERVER:
+				{
+					if(!authorized)
+					{
+						sendMPCPMsg(key,context,"Not authorized.");
+						break;
+					}
+					Object o = obj.get("proxy_port");
+					final int oldProxyPort = (o!=null)&&CMath.isInteger(o.toString())?CMath.s_int(o.toString()):-1;
+					o = obj.get("target_port");
+					final int oldTargetPort = (o!=null)&&CMath.isInteger(o.toString())?CMath.s_int(o.toString()):-1;
+					final String oldHost;
+					if(obj.get("target_host") instanceof String)
+						oldHost = obj.getCheckedString("target_host").trim();
+					else
+						oldHost = "";
+					if((oldHost.length()==0)
+					|| (oldProxyPort <= 0) || (oldProxyPort > 65535)
+					|| (oldTargetPort <= 0) || (oldTargetPort > 65535))
+					{
+						sendMPCPMsg(key,context,"DELSERVER: missing or invalid proxy_port/target_host/target_port.");
+						break;
+					}
+					removeManagedServer(oldProxyPort, oldHost, oldTargetPort, key, context);
 					break;
 				}
 				}
