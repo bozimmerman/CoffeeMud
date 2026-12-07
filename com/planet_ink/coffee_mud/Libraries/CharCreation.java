@@ -4620,8 +4620,7 @@ public class CharCreation extends StdLibrary implements CharCreationLibrary
 		final boolean resetStats;
 		MOB mob=CMLib.players().getPlayer(login);
 		if((mob != null)
-		&&(mob.playerStats()!=null)
-		&&(mob.session()==null))
+		&&(mob.playerStats()!=null))
 		{
 			if(transferRedirect(session,mob,loginObj))
 				return LoginResult.NO_LOGIN;
