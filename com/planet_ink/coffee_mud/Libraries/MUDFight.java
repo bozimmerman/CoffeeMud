@@ -2869,7 +2869,7 @@ public class MUDFight extends StdLibrary implements CombatLibrary
 				}
 				else
 				{
-					msg.append("^<FIGHT^>"+L("New combat damage: "));
+					msg.append("^<FIGHT^>"+L("New combat damage "));
 					for(final String str : combatSpam.keySet())
 					{
 						msg.append(str).append(" ").append(combatSpam.get(str)[0]).append(" points. ");
