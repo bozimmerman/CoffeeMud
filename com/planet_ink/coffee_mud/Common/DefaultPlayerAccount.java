@@ -584,6 +584,28 @@ public class DefaultPlayerAccount extends DefaultPrideStats implements PlayerAcc
 	}
 
 	@Override
+	public void thinPlayerUpdated(final String name)
+	{
+		if((name==null)||(name.length()==0))
+			return;
+		synchronized(thinPlayers)
+		{
+			for(int p=0;p<thinPlayers.size();p++)
+			{
+				if(thinPlayers.elementAt(p).name().equalsIgnoreCase(name))
+				{
+					final ThinPlayer tP = CMLib.players().getThinPlayer(name);
+					if(tP == null)
+						thinPlayers.clear();
+					else
+						thinPlayers.set(p, tP);
+					return;
+				}
+			}
+		}
+	}
+
+	@Override
 	public Enumeration<String> getPlayers()
 	{
 		return players.elements();

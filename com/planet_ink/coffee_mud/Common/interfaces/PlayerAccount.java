@@ -28,9 +28,19 @@ public interface PlayerAccount extends CMCommon, AccountStats, Modifiable, Tatto
 	/**
 	 * Return an enumeration of the semi-loaded players
 	 * that belong to this account.
+	 * @see PlayerAccount#thinPlayerUpdated(String)
+	 * 
 	 * @return an enumeration of thinplayer objects
 	 */
 	public Enumeration<PlayerLibrary.ThinPlayer> getThinPlayers();
+
+	/**
+	 * Updates the internal player cache for the given player
+	 * @see PlayerAccount#getThinPlayers()
+	 * 
+	 * @param name the name of the thin player that was updated.
+	 */
+	public void thinPlayerUpdated(final String name);
 
 	/**
 	 * Returns the number of players this account currently

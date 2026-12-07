@@ -4530,7 +4530,12 @@ public class CharCreation extends StdLibrary implements CharCreationLibrary
 			return LoginResult.NO_LOGIN;
 		}
 		if(mob.playerStats()!=null)
+		{
 			mob.playerStats().setLastIP(session.getAddress());
+			final PlayerAccount acct=mob.playerStats().getAccount();
+			if(acct != null)
+				acct.thinPlayerUpdated(mob.Name());
+		}
 		if(!mob.isAttributeSet(Attrib.PRIVACY))
 			notifyFriends(mob,L("^X@x1 has logged on.^.^?",mob.Name()));
 		if((CMProps.getVar(CMProps.Str.PKILL).startsWith("ALWAYS"))

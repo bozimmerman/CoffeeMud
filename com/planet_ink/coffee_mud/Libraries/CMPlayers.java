@@ -500,6 +500,9 @@ public class CMPlayers extends StdLibrary implements PlayerLibrary
 			@Override
 			public long last()
 			{
+				final long lastTicked = M.lastTickedDateTime();
+				if(lastTicked > 0)
+					return lastTicked;
 				return (M.playerStats()!=null)?M.playerStats().getLastDateTime():0;
 			}
 

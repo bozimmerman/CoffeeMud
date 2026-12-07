@@ -3050,7 +3050,12 @@ public class DefaultSession implements Session
 			// the player quit message!
 			CMLib.threads().executeRunnable(groupName,new LoginLogoutThread(M,CMMsg.MSG_QUIT));
 			if(M.playerStats()!=null)
+			{
 				M.playerStats().setLastDateTime(System.currentTimeMillis());
+				final PlayerAccount acct=M.playerStats().getAccount();
+				if(acct != null)
+					acct.thinPlayerUpdated(M.Name());
+			}
 			Log.sysOut("Logout: "+name+" ("+CMLib.time().date2SmartEllapsedTime(System.currentTimeMillis()-userLoginTime,true)+")");
 			if(inTheGame)
 				CMLib.database().DBUpdateFollowers(M);
