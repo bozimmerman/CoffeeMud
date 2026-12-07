@@ -263,6 +263,21 @@ public interface ProtocolLibrary extends CMLibrary
 	public boolean sendMPCPTransfer(final MOB mob, final String host, final int port, final String payload);
 
 	/**
+	 * Sends a player, mob or item which has reached a room belonging to another mud,
+	 * together with whatever is following or riding it, to that mud.<br>
+	 * The player's own session is moved, and the packet built for the far mud names
+	 * everything that travels with it.
+	 *
+	 * @param E the player, mob or item which is leaving
+	 * @param foreignRoom the room belonging to the other mud which E has reached
+	 * @param home the room E came from, or null
+	 * @param host the host of the mud E is going to
+	 * @param port the port of the mud E is going to
+	 * @return true if the sending has begun, false if it could not be sent
+	 */
+	public boolean sendForeign(final Environmental E, final Room foreignRoom, final Room home, final String host, final int port);
+
+	/**
 	 * Handles any incoming MPCP packet: ClientInfo connection info,
 	 * SessionInfo reconnects and transfers, Forward payloads, session
 	 * swaps, and admin proxy commands.

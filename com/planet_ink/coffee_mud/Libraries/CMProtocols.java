@@ -26,6 +26,7 @@ import com.planet_ink.coffee_mud.Common.interfaces.Session.SessionPing;
 import com.planet_ink.coffee_mud.Exits.interfaces.*;
 import com.planet_ink.coffee_mud.Items.interfaces.*;
 import com.planet_ink.coffee_mud.Locales.interfaces.*;
+import com.planet_ink.coffee_mud.Locales.ForeignRoom;
 import com.planet_ink.coffee_mud.MOBS.interfaces.*;
 import com.planet_ink.coffee_mud.Races.interfaces.*;
 
@@ -88,18 +89,6 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 	private final Map<Session, Triad<String,MOB,Long>> mpcpSessionSwaps = 
 			Collections.synchronizedMap(new WeakHashMap<Session, Triad<String,MOB,Long>>());
 
-	private ForeignLocale foreignLocale = null;
-
-	private ForeignLocale foreignLocale()
-	{
-		if(foreignLocale == null)
-		{
-			final Room R = CMClass.getLocale("ForeignRoom");
-			if(R instanceof ForeignLocale)
-				foreignLocale = (ForeignLocale)R;
-		}
-		return foreignLocale;
-	}
 	/** mobname -> playing session, offered target, and offer id, until verdict/timeout */
 	private final Map<String, Triad<Session, Pair<String, Integer>, String>> mpcpOffers =
 			new Hashtable<String, Triad<Session, Pair<String, Integer>, String>>();
@@ -111,7 +100,7 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 		if(xfer == null)
 			return false;
 		final String xml = B64Encoder.B64encodeAndCompressString( 
-				CMLib.coffeeMaker().getPlayerTransferXML(mob));
+				playerTransferXML(mob));
 		final MiniJSON.JSONObject doc = new MiniJSON.JSONObject();
 		doc.put("target_host", xfer.host);
 		doc.put("target_port", Long.valueOf(xfer.port));
@@ -200,7 +189,7 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 			Log.errOut("MPCP/Foreign", "'" + className + "' arrived for room '" + roomID + "', which is not here.");
 			return;
 		}
-		R = foreignLocale().aboardRoom(R, obj);
+		R = aboardRoom(R, obj);
 		if(obj.containsKey("foreign_mob"))
 		{
 			MOB mob = CMClass.getMOB(className);
@@ -210,14 +199,14 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 				return;
 			}
 			mob.setMiscText(miscText);
+			if(obj.containsKey("foreign_mob"))
+				mob.setName(obj.getCheckedString("foreign_mob"));
 			if(obj.containsKey("foreign_level"))
 				mob.basePhyStats().setLevel((int)obj.getCheckedLong("foreign_level").longValue());
 			mob.recoverPhyStats();
 			mob.recoverCharStats();
 			mob.recoverMaxState();
 			mob.resetToMaxState();
-			// one of these may already be standing here, put back when she
-			// left last time; the one already here keeps the place
 			MOB alreadyHere = null;
 			for(final Enumeration<MOB> e = R.inhabitants(); e.hasMoreElements(); )
 			{
@@ -238,10 +227,10 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 			}
 			else
 			{
-				foreignLocale().registerArrival(mob, srcHost, srcPort, obj);
+				registerArrival(mob, srcHost, srcPort, obj);
 				mob.bringToLife(R, false);
 			}
-			foreignLocale().linkArrival(R, mob, srcHost, srcPort, obj, (!mob.isPlayer()));
+			linkArrival(R, mob, srcHost, srcPort, obj, (!mob.isPlayer()));
 			arrived = mob;
 		}
 		else
@@ -253,17 +242,20 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 				return;
 			}
 			item.setMiscText(miscText);
+			if(obj.containsKey("foreign_item"))
+				item.setName(obj.getCheckedString("foreign_item"));
 			item.recoverPhyStats();
-			foreignLocale().registerArrival(item, srcHost, srcPort, obj);
+			registerArrival(item, srcHost, srcPort, obj);
 			R.addItem(item, ItemPossessor.Expire.Never);
 			CMLib.map().registerWorldObjectLoaded(R.getArea(), R, item);
 			if(item instanceof Boardable)
 			{
+				((Boardable)item).dockHere(R);
 				final Area inner = ((Boardable)item).getArea();
 				if(inner != null)
 					inner.setAreaState(Area.State.ACTIVE);
 			}
-			foreignLocale().linkArrival(R, item, srcHost, srcPort, obj, true);
+			linkArrival(R, item, srcHost, srcPort, obj, true);
 			arrived = item;
 			final MOB dropMob = CMLib.map().getFactoryMOB(R);
 			R.show(dropMob, item, CMMsg.MSG_DROP, null);
@@ -332,16 +324,122 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 		incoming.playerStats().setEmail(local.playerStats().getEmail());
 		incoming.playerStats().setAccount(local.playerStats().getAccount());
 		incoming.setStartRoom(local.getStartRoom());
+		final PlayerStats.IMudTransferData xfer = local.playerStats().getIMudTransferData();
+		final boolean weAreHome = (xfer != null) && (xfer.host != null) && xfer.host.equalsIgnoreCase(host)
+				&& (xfer.port == port);
+		final List<MOB> arrivingFollowers = new ArrayList<MOB>(incoming.numFollowers());
+		for(int f=0;f<incoming.numFollowers();f++)
+		{
+			final MOB fol = incoming.fetchFollower(f);
+			if(fol != null)
+				arrivingFollowers.add(fol);
+		}
+		final List<Item> localExtItems = new ArrayList<Item>();
+		for(final Enumeration<Item> i=local.playerStats().getExtItems().items();i.hasMoreElements();)
+		{
+			final Item I = i.nextElement();
+			if(I != null)
+				localExtItems.add(I);
+		}
 		if(returned)
 			incoming.playerStats().setIMudTransferData(null);
 		else
 			incoming.playerStats().setIMudTransferData(
 				new PlayerStats.IMudTransferData(host, port, System.currentTimeMillis(), true));
 		CMLib.players().mergePlayer(incoming, local);
-		foreignLocale().linkArrival(R, local, host, port, doc, false);
+		if(weAreHome)
+		{
+			mergeForeignFollowers(local, arrivingFollowers);
+			mergeForeignExtItems(local, localExtItems);
+			Log.debugOut("MPCP/Foreign", "merged followers=" + local.numFollowers() + " arriving=" + arrivingFollowers.size() + " " + describeFollowers(local));
+		}
+		linkArrival(R, local, host, port, doc, false);
 		CMLib.players().addPlayer(local);
 		CMLib.players().savePlayer(local);
 		return "";
+	}
+
+	private static boolean sameForeignThing(final Physical A, final Physical B)
+	{
+		if((A == null) || (B == null))
+			return false;
+		return CMClass.classID(A).equalsIgnoreCase(CMClass.classID(B))
+			&& A.Name().equalsIgnoreCase(B.Name());
+	}
+
+	private void mergeForeignFollowers(final MOB local, final List<MOB> arriving)
+	{
+		for(final MOB fol : arriving)
+		{
+			MOB counterpart = null;
+			for(int f=0;f<local.numFollowers();f++)
+			{
+				final MOB here = local.fetchFollower(f);
+				if((here != null) && (here != fol) && (sameForeignThing(here, fol)))
+				{
+					counterpart = here;
+					break;
+				}
+			}
+			if(counterpart == null)
+				local.addFollower(fol, -1);
+			else
+			{
+				local.delFollower(counterpart);
+				counterpart.destroy();
+				fol.basePhyStats().setRejuv(PhyStats.NO_REJUV);
+				fol.recoverPhyStats();
+				fol.recoverCharStats();
+				fol.recoverMaxState();
+				fol.resetToMaxState();
+				makeReal(fol);
+				fol.setFollowing(null);
+				local.addFollower(fol, -1);
+			}
+		}
+	}
+
+	private String playerTransferXML(final MOB mob)
+	{
+		final List<MOB> copies = detachForeignCopies(mob);
+		try
+		{
+			return CMLib.coffeeMaker().getPlayerTransferXML(mob);
+		}
+		finally
+		{
+			reattachForeignCopies(mob, copies);
+		}
+	}
+
+	private String describeFollowers(final MOB local)
+	{
+		final StringBuilder str=new StringBuilder("");
+		for(int f=0;f<local.numFollowers();f++)
+		{
+			final MOB fol=local.fetchFollower(f);
+			if(fol == null)
+				str.append(" null");
+			else
+				str.append(" "+fol.Name()+"("+fol+" copy="+isForeignCopy(fol)+")");
+		}
+		return str.toString();
+	}
+
+	private static void mergeForeignExtItems(final MOB local, final List<Item> kept)
+	{
+		for(final Item I : kept)
+		{
+			boolean found = false;
+			for(final Enumeration<Item> e=local.playerStats().getExtItems().items();(!found)&&e.hasMoreElements();)
+			{
+				final Item here = e.nextElement();
+				if((here != null) && (sameForeignThing(here, I)))
+					found = true;
+			}
+			if(!found)
+				local.playerStats().getExtItems().addItem(I);
+		}
 	}
 
 	
@@ -493,12 +591,10 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 						}
 						if(payloadObj.containsKey("foreign_ack"))
 						{
-							final ForeignLocale locale = foreignLocale();
-							if(locale != null)
 							{
 								try
 								{
-									locale.receivedAck(payloadObj);
+									receivedAck(payloadObj);
 								}
 								catch(final MiniJSON.MJSONException e)
 								{
@@ -588,21 +684,10 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 			if(MPCPSessionTask.RETURN.name().equalsIgnoreCase(task))
 			{
 				final String name = CMStrings.capitalizeAndLower(mobs.get(0).Name());
-				final List<Item> anchored = new ArrayList<Item>();
-				final MOB localM = CMLib.players().getPlayer(name);
-				if((localM != null) && (localM.playerStats() != null))
-				{
-					for(final Enumeration<Item> i = localM.playerStats().getExtItems().items(); i.hasMoreElements(); )
-					{
-						final Item I = i.nextElement();
-						if((I != null) && (I.ultimateContainer(null).owner() instanceof Room))
-							anchored.add(I);
-					}
-				}
 				Room R = CMLib.map().getRoom(originRoom);
 				if(R == null)
 					R = CMLib.map().getArrivalRoom(srcHost, srcPort, originRoom);
-				R = foreignLocale().aboardRoom(R, obj);
+				R = aboardRoom(R, obj);
 				final String mErr = mergeForeignMPCPPlayerXML(obj, R, srcHost, srcPort, true);
 				if(mErr.length() > 0)
 				{
@@ -611,14 +696,6 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 					return null;
 				}
 				final MOB homeM = CMLib.players().getPlayer(name);
-				if((homeM != null) && (homeM.playerStats() != null))
-				{
-					for(final Item I : anchored)
-					{
-						if(!homeM.playerStats().getExtItems().isContent(I))
-							homeM.playerStats().getExtItems().addItem(I);
-					}
-				}
 				Log.debugOut("MPCP/Foreign", "RETURN branch: homeM=" + ((homeM==null)?"null":homeM.Name()) + " R=" + ((R==null)?"null":R.roomID()) + " loc=" + ((homeM==null||homeM.location()==null)?"null":homeM.location().roomID()));
 				if((homeM != null) && (R != null))
 				{
@@ -635,6 +712,15 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 				return null;
 			}
 			MOB incomingM = mobs.get(0);
+			for(int f=incomingM.numFollowers()-1;f>=0;f--)
+			{
+				final MOB fol = incomingM.fetchFollower(f);
+				if(fol != null)
+				{
+					incomingM.delFollower(fol);
+					fol.destroy();
+				}
+			}
 			if(CMLib.players().playerExists(incomingM.Name()))
 			{
 				MOB existM = CMLib.players().getPlayer(incomingM.Name());
@@ -684,18 +770,18 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 					new PlayerStats.IMudTransferData(srcHost, srcPort, System.currentTimeMillis(), false));
 				CMLib.players().mergePlayer(incomingM, alreadyHere);
 				final MOB holder = alreadyHere;
-				final Room holderR = foreignLocale().aboardRoom(
+				final Room holderR = aboardRoom(
 						CMLib.map().getArrivalRoom(srcHost, srcPort, originRoom), obj);
 				if((holderR != null) && (holder.session() != null))
 				{
 					holder.setStartRoom(holderR);
 					holder.setLocation(holderR);
 				}
-				foreignLocale().linkArrival(holderR, holder, srcHost, srcPort, obj, false);
+				linkArrival(holderR, holder, srcHost, srcPort, obj, false);
 				return holder;
 			}
 			CMLib.players().addPlayer(incomingM);
-			final Room R = foreignLocale().aboardRoom(
+			final Room R = aboardRoom(
 					CMLib.map().getArrivalRoom(srcHost, srcPort, originRoom), obj);
 			if(R != null)
 			{
@@ -706,7 +792,7 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 			final PlayerAccount acct = (PlayerAccount)CMClass.getCommon("DefaultPlayerAccount");
 			acct.setAccountName("foreign@" + srcHost + ":" + srcPort + "/" + incomingM.Name());
 			incomingM.playerStats().setAccount(acct);
-			foreignLocale().linkArrival(R, incomingM, srcHost, srcPort, obj, false);
+			linkArrival(R, incomingM, srcHost, srcPort, obj, false);
 			CMLib.players().savePlayer(incomingM);
 
 			return incomingM;
@@ -848,7 +934,7 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 		}
 	}
 
-	private String dbID(final Environmental E)
+	private static String dbID(final Environmental E)
 	{
 		if(E instanceof DBIdentifiable)
 		{
@@ -873,12 +959,12 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 	 */
 	private void writeForeignTies(final MiniJSON.JSONObject doc, final MOB mob, final String host, final int port)
 	{
-		doc.put("foreign_id", foreignLocale().transferID(mob, host, port));
+		doc.put("foreign_id", transferID(mob, host, port));
 		doc.put("foreign_dbid", dbID(mob));
-		foreignLocale().putMountTie(doc, mob, host, port);
+		putMountTie(doc, mob, host, port);
 		try
 		{
-			foreignLocale().putAboardTie(doc, mob, host, port);
+			putAboardTie(doc, mob, host, port);
 		}
 		catch(final MiniJSON.MJSONException e)
 		{
@@ -888,7 +974,7 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 		if(leader instanceof Environmental)
 		{
 			doc.put("foreign_follow", ((Environmental)leader).Name());
-			doc.put("foreign_follow_id", foreignLocale().transferID((Environmental)leader, host, port));
+			doc.put("foreign_follow_id", transferID((Environmental)leader, host, port));
 		}
 	}
 
@@ -899,7 +985,7 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 			return false;
 		sendMPCPSessionInfo(sess);
 		final String xml = B64Encoder.B64encodeAndCompressString(
-				CMLib.coffeeMaker().getPlayerTransferXML(mob));
+				playerTransferXML(mob));
 		final Room originR = mob.location();
 		final String originRoomID = (originR != null) ? originR.roomID() : "";
 		final MiniJSON.JSONObject doc = new MiniJSON.JSONObject();
@@ -952,7 +1038,7 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 		offerDoc.put("origin_room", (originR != null) ? originR.roomID() : "");
 		writeForeignTies(offerDoc, mob, target.first.toString(), target.second.intValue());
 		offerDoc.put("mob_xml", B64Encoder.B64encodeAndCompressString(
-				CMLib.coffeeMaker().getPlayerTransferXML(mob)));
+				playerTransferXML(mob)));
 		final String offerJson = offerDoc.toString();
 		final MiniJSON.JSONObject doc = new MiniJSON.JSONObject();
 		doc.put("target_host", target.first.toString());
@@ -5430,6 +5516,1265 @@ public class CMProtocols extends StdLibrary implements ProtocolLibrary
 			final Long time = Long.valueOf(System.currentTimeMillis());
 			this.llmModels.put(llmCategory,time);
 			return null;
+		}
+	}
+
+	protected static final Map<String,Long> handed = new HashMap<String,Long>();
+	protected static final long ACK_MS = 10000;
+	protected static final Map<String,HandOver> handOvers = new LinkedHashMap<String,HandOver>();
+	protected static final Map<String,List<HandOver>> handQueues = new HashMap<String,List<HandOver>>();
+	protected static final IdentityHashMap<Environmental,String> foreignNames = new IdentityHashMap<Environmental,String>();
+	protected static final long LINK_MS = 30 * 60000;
+	protected static final Map<String,Link> links = new ExpireHashMap<String,Link>(LINK_MS);
+	protected static final java.util.Set<MOB> inertCopies = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<MOB,Boolean>());
+
+	protected static class PlayerTransfer implements Runnable
+	{
+		protected static final long	RETRY_MS	= 250;
+		protected static final long	GIVE_UP_MS	= 30000;
+
+		protected final MOB			mob;
+		protected final Room		room;
+		protected final Room		home;
+		protected final String		host;
+		protected final int			port;
+		protected final long		deadline;
+		protected boolean			launched	= false;
+
+		protected PlayerTransfer(final MOB mob, final Room room, final Room home, final String host, final int port)
+		{
+			this.mob = mob;
+			this.room = room;
+			this.home = home;
+			this.host = host;
+			this.port = port;
+			this.deadline = System.currentTimeMillis() + GIVE_UP_MS;
+		}
+
+		protected boolean moveIsOver()
+		{
+			if(!here(mob.location()))
+			{
+				Log.debugOut("MPCP/Foreign", "move not over: '" + mob.Name() + "' is at " + roomIDOf(mob.location())
+						+ " not " + roomIDOf(room));
+				return false;
+			}
+			return packIsHere(mob, new HashSet<MOB>()) && (!handsPending(host, port));
+		}
+
+		protected String roomIDOf(final Room R)
+		{
+			return (R == null) ? "null" : R.roomID();
+		}
+
+		protected boolean packIsHere(final MOB leader, final Set<MOB> seen)
+		{
+			if(!seen.add(leader))
+				return true;
+			final Rideable riding = leader.riding();
+			if((riding instanceof Environmental) && (!here(CMLib.map().roomLocation((Environmental)riding))))
+			{
+				Log.debugOut("MPCP/Foreign", "pack not here: '" + leader.Name() + "' rides '" + ((Environmental)riding).Name()
+						+ "' at " + roomIDOf(CMLib.map().roomLocation((Environmental)riding))
+						+ " destroyed=" + ((Environmental)riding).amDestroyed());
+				return false;
+			}
+			for(final Enumeration<Pair<MOB,Short>> f = leader.followers(); f.hasMoreElements(); )
+			{
+				final MOB fol = f.nextElement().first;
+				if(fol == null)
+					continue;
+				if(isInert(fol))
+					continue;
+				if(!here(CMLib.map().roomLocation(fol)))
+				{
+					Log.debugOut("MPCP/Foreign", "pack not here: follower '" + fol.Name() + "' of '" + leader.Name()
+							+ "' follows=" + ((fol.amFollowing() == null) ? "null" : fol.amFollowing().Name())
+							+ " listed=" + leader.isFollowedBy(fol)
+							+ " at " + roomIDOf(CMLib.map().roomLocation(fol))
+							+ " destroyed=" + fol.amDestroyed());
+					return false;
+				}
+				if(!packIsHere(fol, seen))
+					return false;
+			}
+			return true;
+		}
+
+		protected boolean here(final Room R)
+		{
+			if((R == null) || (room == null))
+				return false;
+			if(R == room)
+				return true;
+			return R.roomID().equals(room.roomID());
+		}
+
+		@Override
+		public void run()
+		{
+			if(launched)
+				return;
+			final Session S = mob.session();
+			if((S == null) || (!CMLib.flags().isInTheGame(mob, false)))
+			{
+				Log.debugOut("MPCP/Foreign", "run " + System.identityHashCode(this) + " skipped " + mob.Name()
+						+ " sess=" + (((S == null) ? "null" : "yes"))
+						+ " inGame=" + CMLib.flags().isInTheGame(mob,false));
+				return;
+			}
+			final boolean over = moveIsOver();
+			Log.debugOut("MPCP/Foreign", "run " + System.identityHashCode(this) + " " + mob.Name() + " over=" + over
+					+ " left=" + (deadline - System.currentTimeMillis())
+					+ " loc=" + roomIDOf(mob.location())
+					+ " followers=" + mob.numFollowers());
+			if((!over) && (System.currentTimeMillis() < deadline))
+			{
+				if(!here(mob.location()))
+				{
+					Log.debugOut("MPCP/Foreign", "left the doorway " + ((room==null)?"null":room.roomID()) + "; not transferring '" + mob.Name() + "'");
+					return;
+				}
+				CMLib.threads().scheduleRunnable(this, RETRY_MS);
+				return;
+			}
+			launched = true;
+			Log.debugOut("MPCP/Foreign", "launching " + System.identityHashCode(this) + " " + mob.Name() + " over=" + over);
+			if(room != null)
+			{
+				final Set<MOB> sent = new HashSet<MOB>();
+				sent.add(mob);
+				final List<MOB> pack = new ArrayList<MOB>(mob.numFollowers());
+				for(final Enumeration<Pair<MOB,Short>> f = mob.followers(); f.hasMoreElements(); )
+				{
+					final MOB fol = f.nextElement().first;
+					if((fol != null) && (fol != mob) && (!fol.isPlayer()) && (!fol.amDestroyed())
+					&& (!isInert(fol)))
+						pack.add(fol);
+				}
+				for(final MOB fol : pack)
+					requestForeignTransfer(fol, host, port, room, sent);
+				Log.debugOut("MPCP/Foreign", "pack sent " + System.identityHashCode(this) + " " + mob.Name() + " count=" + pack.size());
+			}
+			try
+			{
+				Log.debugOut("MPCP/Foreign", "ping mpcp="+S.getClientTelnetMode(Session.TELNET_MPCP)+" -> "+host+":"+port);
+				S.doPing(Session.SessionPing.PLAYERTRANSFER, new Pair<String,Integer>(host, Integer.valueOf(port)));
+				Log.debugOut("MPCP/Foreign", "ping done " + System.identityHashCode(this) + " " + mob.Name());
+			}
+			catch(final Exception e)
+			{
+				Log.errOut("MPCP/Foreign", e);
+			}
+			if((home != null) && (here(mob.location())) && (mob.location() != home))
+				home.bringMobHere(mob, false);
+
+		}
+	}
+
+	protected static class HandOver
+	{
+		protected final Environmental		E;
+		protected final String				host;
+		protected final int					port;
+		protected final String				seq;
+		protected final MOB					carrier;
+		protected final MiniJSON.JSONObject	doc;
+		protected volatile boolean			acked	= false;
+		protected volatile String			name	= null;
+
+		protected HandOver(final Environmental E, final String host, final int port, final String seq,
+				final MOB carrier, final MiniJSON.JSONObject doc)
+		{
+			this.E=E;
+			this.host=host;
+			this.port=port;
+			this.seq=seq;
+			this.carrier=carrier;
+			this.doc=doc;
+		}
+	}
+
+	protected static String handKeyOf(final String host, final int port)
+	{
+		return host.toLowerCase() + ":" + port;
+	}
+
+	protected static boolean handsPending(final String host, final int port)
+	{
+		synchronized(handQueues)
+		{
+			final List<HandOver> q = handQueues.get(handKeyOf(host, port));
+			return (q != null) && (!q.isEmpty());
+		}
+	}
+
+	protected static void handItOver(final Environmental E, final String host, final int port, final String seq,
+			final MOB carrier, final MiniJSON.JSONObject doc)
+	{
+		final HandOver H = new HandOver(E, host, port, seq, carrier, doc);
+		final String key = handKeyOf(host, port);
+		boolean first = false;
+		synchronized(handQueues)
+		{
+			handOvers.put(seq, H);
+			List<HandOver> q = handQueues.get(key);
+			if(q == null)
+			{
+				q = new ArrayList<HandOver>();
+				handQueues.put(key, q);
+				first = true;
+			}
+			q.add(H);
+		}
+		if(first)
+			CMLib.threads().scheduleRunnable(new Runnable()
+			{
+				@Override
+				public void run()
+				{
+					handOverQueue(host, port);
+				}
+			}, 10);
+	}
+
+	protected static void handOverQueue(final String host, final int port)
+	{
+		final String key = handKeyOf(host, port);
+		while(true)
+		{
+			final HandOver H;
+			synchronized(handQueues)
+			{
+				final List<HandOver> q = handQueues.get(key);
+				if((q == null) || (q.isEmpty()))
+				{
+					handQueues.remove(key);
+					return;
+				}
+				H = q.get(0);
+			}
+			final Environmental ship = boardableOf(H.E);
+			if(ship != null)
+				H.doc.put("foreign_aboard", idFor(ship));
+			if(CMLib.protocol().sendMPCPTransfer(H.carrier, H.host, H.port, H.doc.toString()))
+			{
+				final long deadline = System.currentTimeMillis() + ACK_MS;
+				while((!H.acked) && (System.currentTimeMillis() < deadline))
+				{
+					try
+					{
+						Thread.sleep(50);
+					}
+					catch(final InterruptedException e)
+					{
+						break;
+					}
+				}
+				if(H.acked)
+				{
+					Log.debugOut("MPCP/Foreign", "confirmed '" + H.E.name() + "' as '" + H.name + "'");
+					if(H.name != null)
+						synchronized(foreignNames)
+						{
+							foreignNames.put(H.E, H.name);
+						}
+					if((H.E instanceof MOB) && (!((MOB)H.E).isPlayer()))
+						handedOver((MOB)H.E);
+					else
+					if(H.E instanceof Item)
+						handedOver((Item)H.E);
+				}
+				else
+					Log.errOut("MPCP/Foreign", "'" + H.E.name() + "' was not confirmed by " + key + "; leaving it here.");
+			}
+			else
+				Log.errOut("TransferRoom", "'" + H.E.name() + "' could not leave " + key + "; no session to the proxy is available.");
+			synchronized(handQueues)
+			{
+				handOvers.remove(H.seq);
+				final List<HandOver> q = handQueues.get(key);
+				if(q != null)
+					q.remove(H);
+			}
+		}
+	}
+
+	public static void receivedAck(final MiniJSON.JSONObject doc) throws MiniJSON.MJSONException
+	{
+		final String seq = doc.containsKey("foreign_ack") ? doc.getCheckedString("foreign_ack") : "";
+		if(seq.length() == 0)
+			return;
+		final HandOver H;
+		synchronized(handQueues)
+		{
+			H = handOvers.get(seq);
+		}
+		if(H != null)
+		{
+			H.name = doc.containsKey("foreign_name") ? doc.getCheckedString("foreign_name") : null;
+			H.acked = true;
+		}
+	}
+
+	protected static String idFor(final Environmental E)
+	{
+		synchronized(foreignNames)
+		{
+			final String known = foreignNames.get(E);
+			if((known != null) && (known.length() > 0))
+				return known;
+		}
+		return transferIDOf(E);
+	}
+
+	protected static String transferIDOf(final Environmental E)
+	{
+		if(E == null)
+			return "";
+		final String known = findID(E);
+		if(known.length() > 0)
+			return known;
+		final String id = "f" + UUID.randomUUID().toString();
+		final Link L = linkOf("", 0, id, E.Name(), E instanceof Rideable);
+		if(L != null)
+			L.real = E;
+		return id;
+	}
+
+	protected static String transferID(final Environmental E)
+	{
+		return transferIDOf(E);
+	}
+
+	public boolean sendForeign(final Environmental E, final Room foreignRoom, final Room home, final String host, final int port)
+	{
+		if((E == null) || (host == null) || (host.length() == 0) || (port <= 0))
+			return false;
+		if((E instanceof MOB) && ((MOB)E).isPlayer())
+		{
+			final MOB M = (MOB)E;
+			if(M.session() == null)
+				return false;
+			CMLib.threads().scheduleRunnable(new Runnable()
+			{
+				public void run()
+				{
+					new PlayerTransfer(M, foreignRoom, home, host, port).run();
+				}
+			}, 100);
+			return true;
+		}
+		return requestForeignTransfer(E, host, port, foreignRoom, new HashSet<MOB>(), null);
+	}
+
+	protected static boolean requestForeignTransfer(final Environmental E, final String host, final int port, final Room foreignRoom, final Set<MOB> sent)
+	{
+		return requestForeignTransfer(E, host, port, foreignRoom, sent, null);
+	}
+
+	protected static boolean requestForeignTransfer(final Environmental E, final String host, final int port, final Room foreignRoom, final Set<MOB> sent, final MOB carrierHint)
+	{
+		if((E == null) || (host.length()==0) || (port <= 0))
+			return false;
+		if(isInert((E instanceof MOB) ? (MOB)E : null))
+			return true;
+		if(E instanceof MOB)
+		{
+			final MOB M = (MOB)E;
+			final Rideable ride = M.riding();
+			if((ride instanceof Boardable) && (ride.Name().equalsIgnoreCase(M.Name())) && (ride != E))
+			{
+				if(sent.add(M))
+					requestForeignTransfer((Environmental)ride, host, port, foreignRoom, sent, carrierHint);
+				return true;
+			}
+		}
+		final String handKey = (transferIDOf(E).toLowerCase() + "|" + host + ":" + port + "|" + ((foreignRoom == null) ? "" : foreignRoom.roomID()));
+		synchronized(handed)
+		{
+			final Long lastHand = handed.get(handKey);
+			if((lastHand != null) && ((System.currentTimeMillis() - lastHand.longValue()) < 3000))
+				return true;
+			handed.put(handKey, Long.valueOf(System.currentTimeMillis()));
+		}
+		final MiniJSON.JSONObject doc = new MiniJSON.JSONObject();
+		final String seq = "f" + UUID.randomUUID().toString();
+		doc.put("foreign_seq", seq);
+		if(E instanceof MOB)
+		{
+			final MOB mob = (MOB)E;
+			doc.put("foreign_mob", mob.name());
+			doc.put("foreign_class", CMClass.classID(mob));
+			doc.put("foreign_id", transferID(mob));
+			doc.put("foreign_dbid", dbID(mob));
+			doc.put("foreign_text", mob.text());
+			doc.put("foreign_level", Long.valueOf(mob.phyStats().level()));
+			if(mob instanceof Followable)
+			{
+				final Followable<?> leader = ((Followable<?>)mob).amFollowing();
+				if(leader instanceof Environmental)
+				{
+					doc.put("foreign_follow", ((Environmental)leader).Name());
+					doc.put("foreign_follow_id", idFor((Environmental)leader));
+				}
+			}
+		}
+		else
+		if(E instanceof Item)
+		{
+			final Item item = (Item)E;
+			doc.put("foreign_item", item.name());
+			doc.put("foreign_id", transferID(item));
+			doc.put("foreign_dbid", dbID(item));
+			doc.put("foreign_class", CMClass.classID(item));
+			doc.put("foreign_text", item.text());
+		}
+		else
+			return false;
+		if(E instanceof Rider)
+		{
+			final Rideable leader = ((Rider)E).riding();
+			if(leader instanceof Environmental)
+			{
+				doc.put("foreign_ridden", ((Environmental)leader).Name());
+				doc.put("foreign_ridden_id", idFor((Environmental)leader));
+			}
+		}
+		doc.put("foreign_room", ((foreignRoom == null) ? "" : foreignRoom.roomID()));
+		Environmental subject = E;
+		for(int o=0;(o<64)&&(subject instanceof Item);o++)
+			subject = ((Item)subject).owner();
+		MOB carrier = (subject instanceof MOB) ? (MOB)subject : null;
+		if((carrier == null) && (E instanceof Rideable))
+		{
+			final Rideable mounted = (Rideable)E;
+			for(int r=0;r<mounted.numRiders();r++)
+			{
+				final Rider rider = mounted.fetchRider(r);
+				if((rider instanceof MOB)
+				&&(((MOB)rider).session() != null)
+				&&((MOB)rider).session().getClientTelnetMode(Session.TELNET_MPCP))
+				{
+					carrier = (MOB)rider;
+					break;
+				}
+			}
+		}
+		if((carrier == null) && (E instanceof Rider) && (((Rider)E).riding() instanceof MOB))
+		{
+			MOB mounted = (MOB)((Rider)E).riding();
+			for(int c=0;(mounted != null) && (c<64);c++)
+			{
+				if((mounted.session() != null) && mounted.session().getClientTelnetMode(Session.TELNET_MPCP))
+				{
+					carrier = mounted;
+					break;
+				}
+				final Object up = (mounted instanceof Followable) ? ((Followable<?>)mounted).amFollowing() : null;
+				mounted = (up instanceof MOB) ? (MOB)up : null;
+			}
+		}
+		if((carrier == null)
+		&&(carrierHint != null)
+		&&(carrierHint.session() != null)
+		&&(carrierHint.session().getClientTelnetMode(Session.TELNET_MPCP)))
+			carrier = carrierHint;
+		if((carrier == null) && (E instanceof Rider) && (((Rider)E).riding() instanceof Environmental))
+		{
+			final Environmental mount = (Environmental)((Rider)E).riding();
+			final Link L = linkOf(host, port, transferID(mount), mount.Name(), (mount instanceof Rideable));
+			if(L != null)
+			{
+				final Environmental sentBy = (L.rider != null) ? L.rider : L.carrier;
+				if((sentBy instanceof MOB)
+				&&(((MOB)sentBy).session() != null)
+				&&((MOB)sentBy).session().getClientTelnetMode(Session.TELNET_MPCP))
+					carrier = (MOB)sentBy;
+			}
+		}
+		for(int s=0;(carrier != null)&&(s<64);s++)
+		{
+			if((carrier.session() != null) && (carrier.session().getClientTelnetMode(Session.TELNET_MPCP)))
+				break;
+			final Object follower = (carrier instanceof Followable) ? ((Followable<?>)carrier).amFollowing() : null;
+			final MOB leader = (follower instanceof MOB) ? (MOB)follower : null;
+			if((leader != null) && (leader != carrier))
+			{
+				carrier = leader;
+				continue;
+			}
+			MOB riderCarrier = null;
+			final Rideable beingRidden = carrier.riding();
+			if(beingRidden != null)
+			{
+				for(int r=0;r<beingRidden.numRiders();r++)
+				{
+					final Rider rider = beingRidden.fetchRider(r);
+					if((rider instanceof MOB)
+					&&(((MOB)rider).session() != null)
+					&&((MOB)rider).session().getClientTelnetMode(Session.TELNET_MPCP))
+					{
+						riderCarrier = (MOB)rider;
+						break;
+					}
+				}
+			}
+			if((riderCarrier == null) && (carrier instanceof Rideable))
+			{
+				final Rideable riddenCarrier = (Rideable)carrier;
+				for(int r=0;r<riddenCarrier.numRiders();r++)
+				{
+					final Rider rider = riddenCarrier.fetchRider(r);
+					if((rider instanceof MOB)
+					&&(((MOB)rider).session() != null)
+					&&((MOB)rider).session().getClientTelnetMode(Session.TELNET_MPCP))
+					{
+						riderCarrier = (MOB)rider;
+						break;
+					}
+				}
+			}
+			carrier = riderCarrier;
+			break;
+		}
+		if(carrier == null)
+			carrier = carrierFor(E, carrierHint, host, port);
+		try
+		{
+			Log.debugOut("MPCP/Foreign", "handing over " + CMClass.classID(E) + " '" + E.Name() + "'" 
+						+ " follow=" + (doc.containsKey("foreign_follow")?doc.getCheckedString("foreign_follow"):"") 
+						+ " ridden=" + (doc.containsKey("foreign_ridden")?doc.getCheckedString("foreign_ridden"):"") 
+						+ " id=" + (doc.containsKey("foreign_id")?doc.getCheckedString("foreign_id"):"") 
+						+ " room=" + ((foreignRoom == null) ? "" : foreignRoom.roomID()) + " carrier=" + ((carrier==null)?"nobody":carrier.Name()) 
+						+ " to " + host + ":" + port);
+		}
+		catch(final MiniJSON.MJSONException e)
+		{
+			Log.errOut("MPCP/Foreign", e);
+		}
+
+		if(E instanceof Rideable)
+		{
+			final Link L = linkOf(host, port, transferID(E), E.Name(), true);
+			if((L != null) && (carrier != null) && (((Rider)carrier).riding() == E))
+				L.rider = carrier;
+		}
+		if(carrier != null)
+		{
+			final Link L = linkOf(host, port, transferID(E), E.Name(), (E instanceof Rideable));
+			if(L != null)
+				L.carrier = carrier;
+		}
+		handItOver(E, host, port, seq, carrier, doc);
+		if((E instanceof MOB) && (!sent.add((MOB)E)))
+			return true;
+		if(E instanceof Rider)
+		{
+			final Rideable ridden = ((Rider)E).riding();
+			if((ridden instanceof Environmental)
+			&&(!(ridden instanceof MOB) || (!((MOB)ridden).isPlayer())))
+				requestForeignTransfer((Environmental)ridden, host, port, foreignRoom, sent);
+		}
+		if(E instanceof MOB)
+		{
+			final MOB mob = (MOB)E;
+			final List<MOB> pack = new ArrayList<MOB>(mob.numFollowers());
+			for(final Enumeration<Pair<MOB,Short>> f = mob.followers(); f.hasMoreElements(); )
+			{
+				final MOB fol = f.nextElement().first;
+				if((fol != null) && (!fol.isPlayer()) && (!fol.amDestroyed()))
+					pack.add(fol);
+			}
+			for(final MOB fol : pack)
+				requestForeignTransfer(fol, host, port, foreignRoom, sent);
+		}
+		if(E instanceof Boardable)
+		{
+			final List<MOB> aboard = new ArrayList<MOB>();
+			final Area interior = ((Boardable)E).getArea();
+			if(interior != null)
+			{
+				for(final Enumeration<Room> r = interior.getCompleteMap(); r.hasMoreElements(); )
+				{
+					final Room I = r.nextElement();
+					if(I == null)
+						continue;
+					for(final Enumeration<MOB> m = I.inhabitants(); m.hasMoreElements(); )
+					{
+						final MOB M = m.nextElement();
+						if((M != null) && (!M.amDestroyed()))
+							aboard.add(M);
+					}
+				}
+			}
+			for(final MOB M : aboard)
+			{
+				if(!M.isPlayer())
+					requestForeignTransfer(M, host, port, foreignRoom, sent, carrier);
+			}
+			for(final MOB M : aboard)
+			{
+				if(M.isPlayer())
+					sendPlayerLater(M, host, port);
+			}
+		}
+		if(E instanceof Rideable)
+		{
+			final Rideable ridden = (Rideable)E;
+			final List<Rider> riders = new ArrayList<Rider>(ridden.numRiders());
+			for(int r=0;r<ridden.numRiders();r++)
+			{
+				final Rider rider = ridden.fetchRider(r);
+				if((rider instanceof MOB) && (!((MOB)rider).isPlayer()) && (!((MOB)rider).amDestroyed()))
+				{
+					final MOB M = (MOB)rider;
+					final Rideable ride = M.riding();
+					if((ride instanceof Boardable) && (ride.Name().equalsIgnoreCase(M.Name())))
+					{
+						if(ride != E)
+							requestForeignTransfer((Environmental)ride, host, port, foreignRoom, sent, carrier);
+						continue;
+					}
+					riders.add(rider);
+				}
+			}
+			for(final Rider rider : riders)
+				requestForeignTransfer((Environmental)rider, host, port, foreignRoom, sent, carrier);
+		}
+		return true;
+	}
+
+	protected static Environmental boardableOf(final Environmental E)
+	{
+		final Room R = CMLib.map().roomLocation(E);
+		final Area A = (R == null) ? null : R.getArea();
+		if(!(A instanceof Boardable))
+			return null;
+		final Item I = ((Boardable)A).getBoardableItem();
+		return (I instanceof Environmental) ? (Environmental)I : (Environmental)A;
+	}
+
+	protected static void sendPlayerLater(final MOB mob, final String host, final int port)
+	{
+		final Session S = mob.session();
+		if(S == null)
+			return;
+		CMLib.threads().scheduleRunnable(new Runnable()
+		{
+			@Override
+			public void run()
+			{
+				final long deadline = System.currentTimeMillis() + (ACK_MS * 6);
+				while(handsPending(host, port) && (System.currentTimeMillis() < deadline))
+				{
+					try
+					{
+						Thread.sleep(50);
+					}
+					catch(final InterruptedException e)
+					{
+						break;
+					}
+				}
+				S.doPing(Session.SessionPing.PLAYERTRANSFER,
+						new Pair<String,Integer>(host, Integer.valueOf(port)));
+			}
+		}, 100);
+	}
+
+	public static Room aboardRoom(final Room R, final MiniJSON.JSONObject doc) throws MiniJSON.MJSONException
+	{
+		if((doc == null) || (!doc.containsKey("foreign_aboard")))
+			return R;
+		final String shipID = doc.getCheckedString("foreign_aboard");
+		Environmental ship = realFor(shipID);
+		if((ship == null) && (R != null))
+			ship = findNamed(R, shipID);
+		if(!(ship instanceof Boardable))
+			return R;
+		final Area interior = ((Boardable)ship).getArea();
+		if(interior == null)
+			return R;
+		final Enumeration<Room> rooms = interior.getProperMap();
+		return rooms.hasMoreElements() ? rooms.nextElement() : R;
+	}
+
+	public static boolean putAboardTie(final MiniJSON.JSONObject doc, final Environmental E, final String host, final int port)
+			throws MiniJSON.MJSONException
+	{
+		final Environmental ship = boardableOf(E);
+		if(ship == null)
+			return false;
+		doc.put("foreign_aboard", transferID(ship, host, port));
+		return true;
+	}
+
+	protected static void handedOver(final Item item)
+	{
+		final Room R = CMLib.map().roomLocation(item);
+		CMLib.map().registerWorldObjectDestroyed(((R == null) ? null : R.getArea()), R, item);
+		CMLib.threads().scheduleRunnable(new Runnable()
+		{
+			@Override
+			public void run()
+			{
+				if(!item.amDestroyed())
+					item.destroy();
+			}
+		}, 1000);
+	}
+
+	protected static MOB carrierFor(final Environmental E, final MOB hint, final String host, final int port)
+	{
+		if(E instanceof Rider)
+		{
+			final Environmental mount = (((Rider)E).riding() instanceof Environmental) ? (Environmental)((Rider)E).riding() : null;
+			if(mount instanceof MOB)
+			{
+				MOB M = (MOB)mount;
+				for(int c=0;(M != null) && (c<64);c++)
+				{
+					if((M.session() != null) && (M.session().getClientTelnetMode(Session.TELNET_MPCP)))
+						return M;
+					final Object up = (M instanceof Followable) ? ((Followable<?>)M).amFollowing() : null;
+					M = (up instanceof MOB) ? (MOB)up : null;
+				}
+			}
+			if(mount != null)
+			{
+				final Link L = linkOf(host, port, transferID(mount), mount.Name(), (mount instanceof Rideable));
+				if(L != null)
+				{
+					final Environmental sentBy = (L.rider != null) ? L.rider : L.carrier;
+					if((sentBy instanceof MOB)
+					&&(((MOB)sentBy).session() != null)
+					&&((MOB)sentBy).session().getClientTelnetMode(Session.TELNET_MPCP))
+						return (MOB)sentBy;
+				}
+			}
+		}
+		if(E instanceof Rideable)
+		{
+			final Rideable mounted = (Rideable)E;
+			for(int r=0;r<mounted.numRiders();r++)
+			{
+				final Rider rider = mounted.fetchRider(r);
+				if(rider instanceof Environmental)
+				{
+					final MOB sentBy = carrierFor((Environmental)rider, null, host, port);
+					if(sentBy != null)
+						return sentBy;
+				}
+			}
+		}
+		if((hint != null) && (hint.session() != null) && (hint.session().getClientTelnetMode(Session.TELNET_MPCP)))
+			return hint;
+		if(E instanceof Boardable)
+		{
+			final Area interior = ((Boardable)E).getArea();
+			if(interior != null)
+			{
+				for(final Enumeration<Room> r = interior.getCompleteMap(); r.hasMoreElements(); )
+				{
+					final Room I = r.nextElement();
+					if(I == null)
+						continue;
+					for(final Enumeration<MOB> m = I.inhabitants(); m.hasMoreElements(); )
+					{
+						final MOB M = m.nextElement();
+						if((M != null) && (M.session() != null) && (M.session().getClientTelnetMode(Session.TELNET_MPCP)))
+							return M;
+					}
+				}
+			}
+		}
+		return null;
+	}
+
+	private static String roomOf(final Environmental E)
+	{
+		final Room R = CMLib.map().roomLocation(E);
+		return (R == null) ? "" : R.roomID();
+	}
+
+	protected static ForeignRoom holder = null;
+
+	protected static Room hold(final Environmental E, final Room beside)
+	{
+		if(holder == null)
+			holder = (ForeignRoom)CMClass.getLocale("ForeignRoom");
+		if((holder.getArea() == null) && (beside != null) && (beside.getArea() != null))
+			holder.setArea(beside.getArea());
+		if(E instanceof MOB)
+			((MOB)E).setLocation(holder);
+		else
+		if(E instanceof Item)
+			holder.addItem((Item)E);
+		return holder;
+	}
+
+	protected static void handedOver(final MOB mob)
+	{
+		if(mob.amDestroyed()||mob.location()==null||mob.isPlayer())
+			return;
+		mob.basePhyStats().setRejuv(PhyStats.NO_REJUV);
+		final MOB leader = mob.amFollowing();
+		final int order = (leader == null) ? -1 : leader.fetchFollowerOrder(mob);
+		MOB copy = null;
+		if((leader != null) && (!leader.amDestroyed()))
+		{
+			copy = (MOB)mob.copyOf();
+			copy.setMiscText(mob.text());
+			copy.basePhyStats().setRejuv(PhyStats.NO_REJUV);
+			copy.phyStats().setRejuv(PhyStats.NO_REJUV);
+			hold(copy, mob.location());
+			mob.setFollowing(null);
+		}
+		mob.destroy();
+		if((leader != null) && (copy != null) && (!leader.amDestroyed()))
+		{
+			copy.setFollowing(null);
+			leader.addFollower(copy, order);
+			inertCopies.add(copy);
+		}
+	}
+
+	protected static void dropForeignCopy(final MOB leader, final MOB arrived)
+	{
+		for(int f=leader.numFollowers()-1;f>=0;f--)
+		{
+			final MOB fol = leader.fetchFollower(f);
+			if((fol == null) || (fol == arrived))
+				continue;
+			if((!CMClass.classID(fol).equalsIgnoreCase(CMClass.classID(arrived)))
+			|| (!fol.Name().equalsIgnoreCase(arrived.Name())))
+				continue;
+			if((!isInert(fol)) || isInert(arrived))
+				continue;
+			inertCopies.remove(fol);
+			leader.delFollower(fol);
+			if(!fol.amDestroyed())
+				fol.destroy();
+		}
+	}
+
+
+	public static List<MOB> detachForeignCopies(final MOB M)
+	{
+		final List<MOB> copies=new ArrayList<MOB>();
+		if(M == null)
+			return copies;
+		for(int f=M.numFollowers()-1;f>=0;f--)
+		{
+			final MOB fol=M.fetchFollower(f);
+			if((fol != null) && isInert(fol))
+			{
+				M.delFollower(fol);
+				copies.add(0, fol);
+			}
+		}
+		return copies;
+	}
+
+	public static void reattachForeignCopies(final MOB M, final List<MOB> copies)
+	{
+		if((M == null) || (copies == null))
+			return;
+		for(final MOB fol : copies)
+			M.addFollower(fol, -1);
+	}
+
+	public static void makeReal(final MOB M)
+	{
+		if(M == null)
+			return;
+		inertCopies.remove(M);
+		if(M.location() instanceof ForeignRoom)
+			M.setLocation(null);
+	}
+
+	protected static boolean isInert(final MOB M)
+	{
+		if(M == null)
+			return false;
+		if(inertCopies.contains(M))
+			return true;
+		if(M.location() instanceof ForeignRoom)
+			return true;
+		return (M.location() == null) && (!M.isPlayer());
+	}
+
+	public static boolean isForeignCopy(final MOB M)
+	{
+		return isInert(M);
+	}
+
+	protected static class Link
+	{
+		final String				host;
+		final int					port;
+		final String				id;
+		final String				name;
+		final boolean				rideable;
+		Environmental				real		= null;
+		Environmental				placeholder	= null;
+		Environmental				rider		= null;
+		Environmental				carrier		= null;
+		final List<Environmental>	holders		= new ArrayList<Environmental>();
+
+		protected Link(final String host, final int port, final String id, final String name, final boolean rideable)
+		{
+			this.host = host;
+			this.port = port;
+			this.id = id;
+			this.name = name;
+			this.rideable = rideable;
+		}
+	}
+
+
+	public static String transferID(final Environmental E, final String host, final int port)
+	{
+		if(E == null)
+			return "";
+		final String known = findID(E);
+		if(known.length() > 0)
+			return known;
+		final String id = "f" + UUID.randomUUID().toString();
+		final Link L = linkOf(host, port, id, E.Name(), E instanceof Rideable);
+		if(L != null)
+			L.real = E;
+		return id;
+	}
+
+	protected static Environmental realFor(final String id)
+	{
+		if((id == null) || (id.length() == 0))
+			return null;
+		synchronized(links)
+		{
+			for(final Link L : links.values())
+			{
+				if((L.id != null) && (L.id.equalsIgnoreCase(id)) && (L.real != null) && (!gone(L.real)))
+					return L.real;
+			}
+		}
+		return null;
+	}
+
+	protected static String findID(final Environmental E)
+	{
+		synchronized(links)
+		{
+			for(final Link L : links.values())
+			{
+				if((L.real != null) && (L.real == E))
+					return L.id;
+			}
+		}
+		return "";
+	}
+
+
+
+	protected static Link linkOf(final String host, final int port, final String id, final String name, final boolean rideable)
+	{
+		if((id == null) || (id.length() == 0))
+			return null;
+		synchronized(links)
+		{
+			Link L = links.get(id);
+			if(L == null)
+			{
+				L = new Link(host, port, id, name, rideable);
+				links.put(id, L);
+			}
+			return L;
+		}
+	}
+
+	protected static boolean gone(final Environmental E)
+	{
+		return (E == null) || ((E instanceof MOB) && (((MOB)E).amDestroyed()));
+	}
+
+	protected static boolean same(final Physical P, final String name, final String id)
+	{
+		if((P == null) || (!P.Name().equalsIgnoreCase(name)))
+			return false;
+		if((id == null) || (id.length() == 0))
+			return true;
+		if(P instanceof DBIdentifiable)
+		{
+			final String dbid = ((DBIdentifiable)P).databaseID();
+			if((dbid != null) && (dbid.length() > 0) && (dbid.equalsIgnoreCase(id)))
+				return true;
+		}
+		return id.equalsIgnoreCase(findID(P));
+	}
+
+	protected static Environmental findNamed(final Room R, final String id)
+	{
+		if((R == null) || (id == null) || (id.length() == 0))
+			return null;
+		for(final Enumeration<MOB> e = R.inhabitants(); e.hasMoreElements(); )
+		{
+			final MOB M = e.nextElement();
+			if(id.equals("" + M) || id.equals("" + M.Name()))
+				return M;
+		}
+		for(final Enumeration<Item> e = R.items(); e.hasMoreElements(); )
+		{
+			final Item I = e.nextElement();
+			if(id.equals("" + I) || id.equals("" + I.Name()))
+				return I;
+		}
+		return null;
+	}
+
+	protected static Environmental findHere(final Room R, final String name, final String id)
+	{
+		if(R == null)
+			return null;
+		for(final Enumeration<MOB> e = R.inhabitants(); e.hasMoreElements(); )
+		{
+			final MOB M = e.nextElement();
+			if(same(M, name, id))
+				return M;
+		}
+		for(final Enumeration<Item> e = R.items(); e.hasMoreElements(); )
+		{
+			final Item I = e.nextElement();
+			if(same(I, name, id))
+				return I;
+		}
+		return null;
+	}
+
+	protected static Environmental placeholder(final String host, final int port, final String name, final String id, final boolean rideable)
+	{
+		final Physical P = rideable ? (Physical)CMClass.getItem("ForeignRideable") : (Physical)CMClass.getMOB("ForeignMOB");
+		if(P == null)
+			return null;
+		P.setName(name);
+		P.basePhyStats().setLevel(1);
+		P.recoverPhyStats();
+		if(P instanceof ForeignObject)
+			((ForeignObject)P).setForeignHost(host, port);
+		if(P instanceof DBIdentifiable)
+			((DBIdentifiable)P).setDatabaseID(id);
+		Log.debugOut("MPCP/Foreign", "standing in for '" + name + "' (" + id + ") from " + host + ":" + port
+				+ " @" + Integer.toHexString(System.identityHashCode(P)));
+		return P;
+	}
+
+	protected static Environmental resolve(final Environmental arrived, final Room R, final String host, final int port,
+			final String name, final String id, final boolean rideable, final boolean floating)
+	{
+		final Link L = linkOf(host, port, id, name, rideable);
+		if(L == null)
+			return null;
+		synchronized(L)
+		{
+			if(L.real != null)
+			{
+				if(!gone(L.real))
+					return L.real;
+				L.real = null;
+			}
+			final Environmental named = findNamed(R, id);
+			if(named != null)
+			{
+				L.real = named;
+				return named;
+			}
+			final Environmental here = findHere(R, name, id);
+			if(here != null)
+			{
+				L.real = here;
+				return here;
+			}
+			if(!floating)
+				return null;
+			if(L.placeholder == null)
+				L.placeholder = placeholder(host, port, name, id, rideable);
+			if(L.placeholder == null)
+				return null;
+			if((arrived != null) && (L.placeholder != arrived))
+			{
+				boolean known = false;
+				for(final Environmental H : L.holders)
+				{
+					if(H == arrived)
+					{
+						known = true;
+						break;
+					}
+				}
+				if(!known)
+					L.holders.add(arrived);
+			}
+			return L.placeholder;
+		}
+	}
+
+	protected static void takeOver(final Link L, final Environmental arrived)
+	{
+		final Environmental P = (L == null) ? null : L.placeholder;
+		if((P == null) || (arrived == null) || (P == arrived))
+			return;
+		synchronized(L)
+		{
+			L.placeholder = null;
+			final List<Environmental> holders = new ArrayList<Environmental>(L.holders);
+			L.holders.clear();
+			for(final Environmental H : holders)
+			{
+				if(gone(H))
+					continue;
+				if((H instanceof Rider) && (((Rider)H).riding() == P))
+					((Rider)H).setRiding((arrived instanceof Rideable) ? (Rideable)arrived : null);
+				if((H instanceof MOB) && (((MOB)H).amFollowing() == P))
+					((MOB)H).setFollowing((arrived instanceof MOB) ? (MOB)arrived : null);
+			}
+		}
+		if(P instanceof Rider)
+		{
+			final Rideable riding = ((Rider)P).riding();
+			if(riding != null)
+			{
+				((Rider)P).setRiding(null);
+				if((arrived instanceof Rider) && (((Rider)arrived).riding() == null))
+					((Rider)arrived).setRiding(riding);
+			}
+		}
+		if(P instanceof Rideable)
+		{
+			final Rideable wasRidden = (Rideable)P;
+			final List<Rider> riders = new ArrayList<Rider>(wasRidden.numRiders());
+			for(int r=0;r<wasRidden.numRiders();r++)
+			{
+				final Rider rider = wasRidden.fetchRider(r);
+				if((rider != null) && (rider != arrived))
+					riders.add(rider);
+			}
+			for(final Rider rider : riders)
+				rider.setRiding((arrived instanceof Rideable) ? (Rideable)arrived : null);
+		}
+		if(P instanceof MOB)
+		{
+			final MOB standIn = (MOB)P;
+			final MOB leader = standIn.amFollowing();
+			if(leader != null)
+			{
+				standIn.setFollowing(null);
+				if((arrived instanceof MOB) && (((MOB)arrived).amFollowing() == null))
+					((MOB)arrived).setFollowing(leader);
+			}
+			final List<MOB> followers = new ArrayList<MOB>(standIn.numFollowers());
+			for(final Enumeration<Pair<MOB,Short>> f = standIn.followers(); f.hasMoreElements(); )
+			{
+				final MOB fol = f.nextElement().first;
+				if((fol != null) && (fol != arrived))
+					followers.add(fol);
+			}
+			for(final MOB fol : followers)
+				fol.setFollowing((arrived instanceof MOB) ? (MOB)arrived : null);
+		}
+		Log.debugOut("MPCP/Foreign", "the real '" + arrived.Name() + "' has arrived; dropping its stand-in");
+		P.destroy();
+	}
+
+	public static void registerArrival(final Environmental E, final String host, final int port, final MiniJSON.JSONObject doc)
+	throws MiniJSON.MJSONException
+	{
+		if((E == null) || (doc == null))
+			return;
+		final String id = doc.containsKey("foreign_id") ? doc.getCheckedString("foreign_id") : "";
+		final String dbid = doc.containsKey("foreign_dbid") ? doc.getCheckedString("foreign_dbid") : "";
+		if((dbid.length() > 0) && (E instanceof DBIdentifiable))
+		{
+			final String have = ((DBIdentifiable)E).databaseID();
+			if((have == null) || (have.length() == 0))
+				((DBIdentifiable)E).setDatabaseID(dbid);
+		}
+		final Link L = linkOf(host, port, id, E.Name(), E instanceof Rideable);
+		if(L == null)
+			return;
+		synchronized(L)
+		{
+			L.real = E;
+			if(L.placeholder != null)
+				takeOver(L, E);
+		}
+	}
+
+	public static boolean putMountTie(final MiniJSON.JSONObject doc, final Environmental E, final String host, final int port)
+	{
+		final Rideable riding = ((E instanceof Rider) && (((Rider)E).riding() instanceof Environmental)) ? ((Rider)E).riding() : null;
+		if(riding != null)
+		{
+			doc.put("foreign_ridden", ((Environmental)riding).Name());
+			doc.put("foreign_ridden_id", transferID((Environmental)riding, host, port));
+			return true;
+		}
+		for(final Link L : links.values())
+		{
+			if((L.rider == E) && (L.id.length() > 0))
+			{
+				doc.put("foreign_ridden", L.name);
+				doc.put("foreign_ridden_id", L.id);
+				return true;
+			}
+		}
+		return false;
+	}
+
+	public static void linkArrival(final Room R, final Environmental E, final String host, final int port,
+			final MiniJSON.JSONObject doc, final boolean floating) throws MiniJSON.MJSONException
+	{
+		if((E == null) || (doc == null))
+			return;
+		registerArrival(E, host, port, doc);
+		final String followName = doc.containsKey("foreign_follow") ? doc.getCheckedString("foreign_follow") : "";
+		final String followID = doc.containsKey("foreign_follow_id") ? doc.getCheckedString("foreign_follow_id") : "";
+		final String riddenName = doc.containsKey("foreign_ridden") ? doc.getCheckedString("foreign_ridden") : "";
+		final String riddenID = doc.containsKey("foreign_ridden_id") ? doc.getCheckedString("foreign_ridden_id") : "";
+		Log.debugOut("MPCP/Foreign", "linking '" + E.Name() + "' from " + host + ":" + port
+				+ " follow='" + followName + "' (" + followID + ") ridden='" + riddenName + "' (" + riddenID + ")");
+		if((followName.length() > 0) && (E instanceof MOB))
+		{
+			final Link L = linkOf(host, port, followID, followName, false);
+			if(L != null)
+			synchronized(L)
+			{
+				final Environmental leader = resolve(E, R, host, port, followName, followID, false, floating);
+				if((leader instanceof MOB) && (leader != E))
+				{
+					((MOB)E).setFollowing((MOB)leader);
+					dropForeignCopy((MOB)leader, (MOB)E);
+					Log.debugOut("MPCP/Foreign", "follow set '" + E.Name() + "' -> '" + leader.Name()
+							+ "' follows=" + ((((MOB)E).amFollowing() == null) ? "null" : ((MOB)E).amFollowing().Name())
+							+ " listed=" + ((MOB)leader).isFollowedBy((MOB)E)
+							+ " onList=" + ((MOB)leader).numFollowers());
+				}
+			}
+		}
+		if((riddenName.length() > 0) && (E instanceof Rider))
+		{
+			final Link L = linkOf(host, port, riddenID, riddenName, true);
+			if(L != null)
+			synchronized(L)
+			{
+				final Environmental mount = resolve(E, R, host, port, riddenName, riddenID, true, floating);
+				if((mount instanceof Rideable) && (mount != E))
+				{
+					((Rider)E).setRiding((Rideable)mount);
+					Log.debugOut("MPCP/Foreign", "ride set '" + E.Name() + "' -> '" + mount.Name()
+							+ "' riding=" + ((((Rider)E).riding() == null) ? "null" : ((Rider)E).riding().Name()));
+				}
+			}
 		}
 	}
 }

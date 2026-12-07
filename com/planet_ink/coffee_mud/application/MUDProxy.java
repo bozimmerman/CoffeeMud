@@ -2462,21 +2462,46 @@ public class MUDProxy
 				@Override
 				public void run()
 				{
+					final List<Triad<String,Integer,byte[]>> moved = new ArrayList<Triad<String,Integer,byte[]>>();
 					Triad<String,Integer,byte[]> pf;
 					while((pf = queue.poll()) != null)
 					{
 						Log.sysOut("MPCP","Delivering forward to "+pf.first+":"+pf.second+" ("+pf.third.length+" bytes)");
+						moved.add(pf);
 						synchronized(fwdCtx.output)
 						{
 							fwdCtx.output.add(ByteBuffer.wrap(pf.third));
 						}
 					}
 					try { handleWrite(fwdKey); }
-					catch(final IOException e) { Log.errOut("MPCP/FORWARD",e); }
+					catch(final IOException e)
+					{
+						Log.errOut("MPCP/FORWARD",e);
+						fwdKey.cancel();
+						try { fwdKey.channel().close(); } catch(final IOException e2) {}
+						synchronized(fwdCtx.output)
+						{
+							fwdCtx.output.clear();
+						}
+						for(final Triad<String,Integer,byte[]> lost : moved)
+							queue.add(lost);
+						openForwardChannel(target);
+					}
 				}
 			});
 		}
 		else
+			openForwardChannel(target);
+	}
+
+	/**
+	 * Opens a dedicated MPCP forward channel to the given target and leaves
+	 * the queue to be drained once the connection completes.
+	 *
+	 * @param target the host and port to open a channel to
+	 */
+	private static void openForwardChannel(final Pair<String,Integer> target)
+	{
 		{
 			// No existing connection — open a dedicated forward channel.
 			synchronized(runnables)

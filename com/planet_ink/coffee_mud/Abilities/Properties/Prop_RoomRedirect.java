@@ -240,7 +240,7 @@ public class Prop_RoomRedirect extends Property
 					if(look)
 						return null;
 					final Triad<String,Integer,String> tri = (Triad<String,Integer,String>)o;
-					final Room foreignR = CMClass.getLocale("ForeignRoom");
+					final Room foreignR = CMClass.getLocale("TransferRoom");
 					if(!(foreignR instanceof ForeignObject))
 						return null;
 					foreignR.setArea(area);
@@ -280,7 +280,7 @@ public class Prop_RoomRedirect extends Property
 								? mob.playerStats().getIMudTransferData() : null;
 						if((fxfer != null) && (!fxfer.isLocal) && (fxfer.host != null))
 						{
-							final Room foreignR = CMClass.getLocale("ForeignRoom");
+							final Room foreignR = CMClass.getLocale("TransferRoom");
 							if(!(foreignR instanceof ForeignObject))
 								return null;
 							foreignR.setArea(area);

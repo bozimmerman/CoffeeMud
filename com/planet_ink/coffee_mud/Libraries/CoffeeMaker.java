@@ -4950,7 +4950,7 @@ public class CoffeeMaker extends StdLibrary implements GenericBuilder
 		final Set<String> files = new HashSet<String>();
 		final StringBuilder rawXml = new StringBuilder("<PLAYERS>");
 		rawXml.append("<PLAYER>");
-		rawXml.append(getPlayerXML(mob, false, false, custom, files));
+		rawXml.append(getPlayerXML(mob, true, true, custom, files));
 		if(mob.amFollowing() != null)
 			rawXml.append(CMLib.xml().createXMLAttribValue("FOLLOWING", mob.amFollowing().Name(),"ID",transferID(mob.amFollowing())));
 		if(mob.riding() != null)
@@ -4965,14 +4965,6 @@ public class CoffeeMaker extends StdLibrary implements GenericBuilder
 					rawXml.append(CMLib.xml().createXMLAttribValue("RIDER", rider.Name(),"ID",transferID(rider)));
 			}
 		}
-		final StringBuilder fols = new StringBuilder("");
-		for(int f=0;f<mob.numFollowers();f++)
-		{
-			final MOB folM = mob.fetchFollower(f);
-			if(folM != null)
-				fols.append(CMLib.xml().createXMLAttribValue("FOLLOWER", folM.Name(),"ID",transferID(folM)));
-		}
-		rawXml.append(CMLib.xml().convertXMLtoTag("FOLLOWERS", fols.toString()));
 		rawXml.append("</PLAYER>");
 		rawXml.append("</PLAYERS>");
 		rawXml.append(getExtraCustomXML(custom, files));
