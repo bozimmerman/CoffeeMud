@@ -520,6 +520,7 @@ public class MUDFight extends StdLibrary implements CombatLibrary
 
 		if((killerM!=null)&&(killerM.getVictim()==deadM))
 			handleDamageSpamSummary(killerM);
+		handleDamageSpamSummary(deadM);
 
 		final String msp=CMLib.protocol().msp("death"+CMLib.dice().roll(1,7,0)+".wav",50);
 		CMMsg msg=null;
@@ -2692,6 +2693,7 @@ public class MUDFight extends StdLibrary implements CombatLibrary
 	{
 		if((observerM!=null)
 		&&(observerM.playerStats()!=null)
+		&&(observerM.isAttributeSet(MOB.Attrib.NOBATTLESPAM))
 		&&(target!=null)
 		&&(amount>0))
 		{
@@ -2845,40 +2847,49 @@ public class MUDFight extends StdLibrary implements CombatLibrary
 	@Override
 	public void handleDamageSpamSummary(final MOB mob)
 	{
-		if((mob.isAttributeSet(MOB.Attrib.NOBATTLESPAM))
-		&&(mob.playerStats()!=null))
+		if(mob.playerStats()==null)
+			return;
+		final Map<String,int[]> combatSpam = mob.playerStats().getCombatSpams();
+		if(!mob.isAttributeSet(MOB.Attrib.NOBATTLESPAM))
 		{
-			int numEnemies=0;
-			final Room R=mob.location();
+			synchronized(combatSpam)
+			{
+				combatSpam.clear();
+			}
+			return;
+		}
+		int numEnemies=0;
+		final Room R=mob.location();
+		if(R!=null)
+		{
 			for(final Enumeration<MOB> m=R.inhabitants();m.hasMoreElements();)
 			{
 				final MOB M=m.nextElement();
 				if((M!=null)&&(M!=mob)&&(M.getVictim()==mob))
 					numEnemies++;
 			}
-			final Map<String,int[]> combatSpam = mob.playerStats().getCombatSpams();
-			final StringBuilder msg=new StringBuilder("");
-			synchronized(combatSpam)
+		}
+		final StringBuilder msg=new StringBuilder("");
+		synchronized(combatSpam)
+		{
+			if(numEnemies>1)
+				msg.append("^<FIGHT^>"+L("Fighting @x1 enemies.  ",""+numEnemies)+"^</FIGHT^>");
+			if(combatSpam.size()==0)
 			{
-				if(numEnemies>1)
-					msg.append("^<FIGHT^>"+L("Fighting @x1 enemies.  ",""+numEnemies)+"^</FIGHT^>");
-				if(combatSpam.size()==0)
-				{
-					if(mob.isInCombat()||(numEnemies>0))
-						msg.append("^<FIGHT^>"+L("No new combat damage reported.")+"^</FIGHT^>");
-				}
-				else
-				{
-					msg.append("^<FIGHT^>"+L("New combat damage "));
-					for(final String str : combatSpam.keySet())
-					{
-						msg.append(str).append(" ").append(combatSpam.get(str)[0]).append(" points. ");
-					}
-					msg.append("^</FIGHT^>");
-				}
-				mob.tell(msg.toString());
-				combatSpam.clear();
+				if(mob.isInCombat()||(numEnemies>0))
+					msg.append("^<FIGHT^>"+L("No new combat damage reported.")+"^</FIGHT^>");
 			}
+			else
+			{
+				msg.append("^<FIGHT^>"+L("New combat damage "));
+				for(final String str : combatSpam.keySet())
+				{
+					msg.append(str).append(" ").append(combatSpam.get(str)[0]).append(" points. ");
+				}
+				msg.append("^</FIGHT^>");
+			}
+			mob.tell(msg.toString());
+			combatSpam.clear();
 		}
 	}
 
