@@ -125,7 +125,8 @@ public class Skill_Autoswim extends StdSkill
 			&& (R.getRoomInDir(dir)!=null)
 			&&(CMLib.flags().isWateryRoom(R)||CMLib.flags().isWateryRoom(R.getRoomInDir(dir)))
 			&&(mob.curState().getMovement()>0)
-			&&(!CMLib.flags().isFalling(mob)))
+			&&(!CMLib.flags().isFalling(mob))
+			&&(!CMLib.flags().isInFlight(mob)))
 			{
 				final Ability A=mob.fetchAbility("Skill_Swim");
 				if((A!=null)
@@ -134,7 +135,8 @@ public class Skill_Autoswim extends StdSkill
 					noRepeat=true;
 					if(msg.targetMinor()==CMMsg.TYP_FLEE)
 						CMLib.commands().postFlee((MOB)affected, "NOWHERE");
-					if(A.invoke(mob,CMParms.parse(CMLib.directions().getDirectionName(dir)),null,false,0))
+					final boolean swam=A.invoke(mob,CMParms.parse(CMLib.directions().getDirectionName(dir)),null,false,0);
+					if(swam)
 					{
 						final int[] usage=A.usageCost(mob,false);
 						if(CMath.bset(A.usageType(),Ability.USAGE_HITPOINTS)&&(usage[USAGEINDEX_HITPOINTS]>0))
@@ -147,13 +149,13 @@ public class Skill_Autoswim extends StdSkill
 					if(CMLib.dice().rollPercentage()<10)
 						helpProficiency(mob, 0);
 					noRepeat=false;
+					return !swam;
 				}
-				else
 				if(A==null)
 					msg.source().tell(L("You don't seem to know how to swim?!"));
 				else
 					msg.source().tell(L("You forgot to automatically swim."));
-				return false;
+				return true;
 			}
 		}
 		return true;
