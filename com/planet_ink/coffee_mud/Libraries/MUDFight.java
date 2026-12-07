@@ -2688,7 +2688,7 @@ public class MUDFight extends StdLibrary implements CombatLibrary
 	}
 
 	@Override
-	public boolean handleDamageSpam(final MOB observerM, final Physical target, final int amount)
+	public boolean handleDamageSpam(final MOB observerM, final MOB sourceM, final Physical target, final int amount)
 	{
 		if((observerM!=null)
 		&&(observerM.playerStats()!=null)
@@ -2696,12 +2696,21 @@ public class MUDFight extends StdLibrary implements CombatLibrary
 		&&(amount>0))
 		{
 			final Map<String,int[]> spam=observerM.playerStats().getCombatSpams();
+			final String key;
+			if(target==observerM)
+			{
+				if((sourceM==null)||(sourceM==observerM))
+					key = L("from something");
+				else
+					key = L("from @x1", CMLib.flags().canBeSeenBy(sourceM, observerM)?sourceM.Name():L("someone"));
+			}
+			else
+				key = L("to @x1", CMLib.flags().canBeSeenBy(target, observerM)?target.Name():L("someone"));
 			synchronized(spam)
 			{
-				final String targetName = CMLib.flags().canBeSeenBy(target, observerM)?target.Name():L("Someone");
-				if(!spam.containsKey(targetName))
-					spam.put(targetName,new int[]{0});
-				spam.get(targetName)[0]+=amount;
+				if(!spam.containsKey(key))
+					spam.put(key,new int[]{0});
+				spam.get(key)[0]+=amount;
 			}
 			return true;
 		}

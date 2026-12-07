@@ -3691,7 +3691,7 @@ public class StdMOB implements MOB
 					if((msg.targetMinor() == CMMsg.TYP_DAMAGE)
 					&& (isAttributeSet(Attrib.NOBATTLESPAM))
 					&& (msg.target() instanceof Physical)
-					&& (CMLib.combat().handleDamageSpam(this, (Physical) msg.target(), msg.value())))
+					&& (CMLib.combat().handleDamageSpam(this, msg.source(), (Physical) msg.target(), msg.value())))
 						break;
 					// you pretty much always know what you are doing, if you can do it.
 					if(!CMath.bset(msg.sourceMajor(), CMMsg.MASK_CNTRLMSG))
@@ -3762,7 +3762,7 @@ public class StdMOB implements MOB
 			{
 				if((!isAttributeSet(Attrib.NOBATTLESPAM))
 				|| (!(msg.target() instanceof Physical))
-				|| (!CMLib.combat().handleDamageSpam(this, (Physical) msg.target(), msg.value())))
+				|| (!CMLib.combat().handleDamageSpam(this, msg.source(), (Physical) msg.target(), msg.value())))
 					tell(srcM, msg.target(), msg.tool(), msg.targetMessage());
 				break;
 			}
@@ -3821,7 +3821,7 @@ public class StdMOB implements MOB
 			if(isAttributeSet(Attrib.NOBATTLESPAM)
 			&& (((msg.targetMinor() == CMMsg.TYP_DAMAGE)
 					&& (msg.target() instanceof Physical)
-					&& (CMLib.combat().handleDamageSpam(this, (Physical) msg.target(), msg.value())))
+					&& (CMLib.combat().handleDamageSpam(this, msg.source(), (Physical) msg.target(), msg.value())))
 				|| (msg.targetMinor() == CMMsg.TYP_ATTACKMISS)))
 			{
 				// don't say diddly
