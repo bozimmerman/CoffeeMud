@@ -1850,11 +1850,14 @@ public class MUDProxy
 					chanWrite(serverChannel,ByteBuffer.wrap(makeMPCPPacket("SessionInfo "+obj.toString())));
 					if((pairedKey!=null)&&(clientContext!=null))
 					{
-						clientContext.inter.add(ByteBuffer.wrap(("\n\r\n\r\u001B[0m\u001B[37m"
-								+"-- Connection restored --\n\r").getBytes()));
+						if(!serverContext.session.containsKey("source_ip"))
+						{
+							clientContext.inter.add(ByteBuffer.wrap(("\n\r\n\r\u001B[0m\u001B[37m"
+									+"-- Connection restored --\n\r").getBytes()));
+							Log.sysOut(clientContext.outsidePortNum+"","Connection restored "+clientContext.ipAddress
+									+"->"+serverContext.port.first+":"+serverContext.port.second);
+						}
 						pairedKey.interestOps(pairedKey.interestOps() & ~SelectionKey.OP_WRITE);
-						Log.sysOut(clientContext.outsidePortNum+"","Connection restored "+clientContext.ipAddress
-								+"->"+serverContext.port.first+":"+serverContext.port.second);
 					}
 				}
 				else
