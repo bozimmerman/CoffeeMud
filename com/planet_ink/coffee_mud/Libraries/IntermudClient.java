@@ -1299,7 +1299,9 @@ public class IntermudClient implements IntermudInterface
 		case I3:
 			return getI3MudList(coffeemudOnly);
 		case IMC2:
-			return getIMC2MudList(coffeemudOnly);
+			if(this.isOnline(InterProto.IMC2))
+				return getIMC2MudList(coffeemudOnly);
+			break;
 		}
 		return new Vector<String>(0);
 	}
