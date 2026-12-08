@@ -380,7 +380,10 @@ the servers hostname here (see below on the Proxy Server).</p>
 is blank, unless you are using the proxy server, in which case it is
 the TCP/IP port number that players will connect to, and then forward
 their connection to the mud server at the PORT above. &nbsp;See the
-section in this guide on the Proxy Server for more information.</p>
+section in this guide on the Proxy Server for more information. &nbsp;A
+port number of 0 is also allowed here, and registers a target that the
+proxy will never listen on, for a mud that receives transferred
+sessions but no direct player connections.</p>
 </li>
 <li>
 <p>MUDSTATE<br />
@@ -715,6 +718,18 @@ client port number,MPCPKEY and the control password: <br />
 ".:./lib/js.jar:./lib/jzlib.jar"
 -Xmx85m com.planet_ink.coffee_mud.application.MUDProxy</code><code>
 CMD 5555 mympcpkey 10101 LIST</code></p>
+<p>Mud servers do not have to be listed in the ini files. &nbsp;A mud
+that is connected to the proxy can add and remove servers at runtime
+with the ADDSERVER, DELSERVER, and LISTSERVERS commands, and the proxy
+will route players to them, or use them as TRANSFER and FORWARD
+targets, straight away. &nbsp;Such changes are never written to disk,
+so restarting the proxy server always restores the servers from the ini
+files. &nbsp;A server registered on proxy port 0 is a transfer-only
+target: the proxy keeps it as a TRANSFER and FORWARD destination, but
+never opens a listening port for it, which suits a mud that only ever
+receives transferred players and should not be reachable directly.
+&nbsp;See the MPCP section of the <a href="Protocols.html#mpcp">Protocols</a>
+guide for the packet formats.</p>
 <p />
 <p><img style="width: 73px; height: 73px;" src="images/integrations.jpg" alt="packages" /> </p>
 <h2><a name="integrations">Integrations</a></h2>
