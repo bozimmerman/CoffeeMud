@@ -52,6 +52,7 @@ public class MUDProxy
 {
 	private static final int		BUFFER_SIZE		= 65536;
 	private static final int		MAX_BUFFERS		= 1024;
+	private static final int		PORT_XFER_ONLY 	= 0;
 	private static final int		PORT_DISTRESSED = -1;
 	private static final int		PORT_FORWARD	= -2;
 	private static Selector			selector		= null;
@@ -209,11 +210,13 @@ public class MUDProxy
 		 * registration is held in memory only, and is lost when the proxy
 		 * reboots.
 		 * Parameters:
-		 * "proxy_port": long port for players to connect to
+		 * "proxy_port": long port for players to connect to, or 0 to register a
+		 *               transfer-only target that is never listened on
 		 * "target_host": string ip of the new server
 		 * "target_port": long port of the new server
 		 * "bind_new": boolean, whether to start listening on proxy_port when it
 		 *             is not already one of the configured proxy ports
+		 *             (not allowed when proxy_port is 0)
 		 */
 		ADDSERVER,
 		/**
@@ -224,7 +227,8 @@ public class MUDProxy
 		 * already open to the removed server is left alone.  Nothing is
 		 * persisted, so a reboot restores the configured servers only.
 		 * Parameters:
-		 * "proxy_port": long port for players to connect to
+		 * "proxy_port": long port for players to connect to, or 0 for a
+		 *               transfer-only target
 		 * "target_host": string ip of the server to remove
 		 * "target_port": long port of the server to remove
 		 */
@@ -694,7 +698,7 @@ public class MUDProxy
 					for(final String proxyPort : proxies)
 					{
 						final int proxyNum = CMath.s_int(proxyPort);
-						if(proxyNum <= 0)
+						if(proxyNum < 0)
 						{
 							Log.errOut(Thread.currentThread().getName(),"ERROR: Invalid proxy port '"+proxyPort+" in ini file: '"+iniFile+"'.");
 							System.err.println("PROXY/ERROR: Invalid proxy port '"+proxyPort+" in ini file: '"+iniFile+"'.");
@@ -734,10 +738,16 @@ public class MUDProxy
 			MUDProxy.selector = selector;
 			for(final Integer proxyPort : portMap.keySet())
 			{
+				final PairList<String,Integer> fws = portMap.get(proxyPort);
+				if(proxyPort.intValue() == PORT_XFER_ONLY)
+				{
+					for(final Pair<String,Integer> fw : fws)
+						Log.sysOut("Registered transfer-only target "+fw.first+":"+fw.second);
+					continue;
+				}
 				final ServerSocketChannel serverChannel = ServerSocketChannel.open();
 				serverChannel.configureBlocking(false);
 				serverChannel.bind(new InetSocketAddress(proxyPort.intValue()));
-				final PairList<String,Integer> fws = portMap.get(proxyPort);
 				serverChannel.register(selector, SelectionKey.OP_ACCEPT);
 				for(final Pair<String,Integer> fw : fws)
 					Log.sysOut("Listening on port "+proxyPort+" -> "+fw.first+":"+fw.second);
@@ -1097,7 +1107,18 @@ public class MUDProxy
 	{
 		final Integer proxyI = Integer.valueOf(proxyPort);
 		final Pair<String,Integer> target = getPort(host, Integer.valueOf(targetPort));
-		final PairList<String,Integer> managed = portMap.get(proxyI);
+		final String portDesc = (proxyPort == PORT_XFER_ONLY) ? "the transfer-only target list" : ("proxy port "+proxyPort);
+		if((proxyPort == PORT_XFER_ONLY) && bindNew)
+		{
+			sendMPCPMsg(key, context, "ADDSERVER: bind_new is meaningless for a transfer-only target.");
+			return;
+		}
+		PairList<String,Integer> managed = portMap.get(proxyI);
+		if((managed == null) && (proxyPort == PORT_XFER_ONLY))
+		{
+			managed = new PairVector<String,Integer>();
+			portMap.put(proxyI, managed);
+		}
 		if(managed != null)
 		{
 			synchronized(managed)
@@ -1107,14 +1128,14 @@ public class MUDProxy
 					if((p.second.intValue()==targetPort)
 					&&(p.first.equalsIgnoreCase(host)))
 					{
-						sendMPCPMsg(key, context, "ADDSERVER: "+host+":"+targetPort+" is already managed on proxy port "+proxyPort+".");
+						sendMPCPMsg(key, context, "ADDSERVER: "+host+":"+targetPort+" is already managed on "+portDesc+".");
 						return;
 					}
 				}
 				managed.add(target);
 			}
-			Log.sysOut("MPCP","ADDSERVER: added "+host+":"+targetPort+" to proxy port "+proxyPort);
-			sendMPCPMsg(key, context, "ADDSERVER: added "+host+":"+targetPort+" to proxy port "+proxyPort+".");
+			Log.sysOut("MPCP","ADDSERVER: added "+host+":"+targetPort+" to "+portDesc);
+			sendMPCPMsg(key, context, "ADDSERVER: added "+host+":"+targetPort+" to "+portDesc+".");
 			return;
 		}
 		if(!bindNew)
@@ -1169,10 +1190,11 @@ public class MUDProxy
 		throws IOException
 	{
 		final Integer proxyI = Integer.valueOf(proxyPort);
+		final String portDesc = (proxyPort == PORT_XFER_ONLY) ? "the transfer-only target list" : ("proxy port "+proxyPort);
 		final PairList<String,Integer> managed = portMap.get(proxyI);
 		if(managed == null)
 		{
-			sendMPCPMsg(key, context, "DELSERVER: proxy port "+proxyPort+" is not listening.");
+			sendMPCPMsg(key, context, "DELSERVER: "+portDesc+" is not listening.");
 			return;
 		}
 		Pair<String,Integer> found = null;
@@ -1192,11 +1214,11 @@ public class MUDProxy
 		}
 		if(found == null)
 		{
-			sendMPCPMsg(key, context, "DELSERVER: "+host+":"+targetPort+" is not managed on proxy port "+proxyPort+".");
+			sendMPCPMsg(key, context, "DELSERVER: "+host+":"+targetPort+" is not managed on "+portDesc+".");
 			return;
 		}
-		Log.sysOut("MPCP","DELSERVER: removed "+host+":"+targetPort+" from proxy port "+proxyPort);
-		sendMPCPMsg(key, context, "DELSERVER: removed "+host+":"+targetPort+" from proxy port "+proxyPort+".");
+		Log.sysOut("MPCP","DELSERVER: removed "+host+":"+targetPort+" from "+portDesc);
+		sendMPCPMsg(key, context, "DELSERVER: removed "+host+":"+targetPort+" from "+portDesc+".");
 		final PairList<String,Integer> lastOne = managed;
 		synchronized(runnables)
 		{
@@ -1210,6 +1232,11 @@ public class MUDProxy
 						if(!lastOne.isEmpty())
 							return; // someone added a server back in the meantime
 						portMap.remove(proxyI, lastOne);
+						if(proxyPort == PORT_XFER_ONLY)
+						{
+							Log.sysOut("MPCP","DELSERVER: removed the last transfer-only target.");
+							return;
+						}
 						for(final SelectionKey k : selector.keys())
 						{
 							final Object chan = k.channel();
@@ -1644,7 +1671,7 @@ public class MUDProxy
 					else
 						newHost = "";
 					if((newHost.length()==0)
-					|| (newProxyPort <= 0) || (newProxyPort > 65535)
+					|| (newProxyPort < 0) || (newProxyPort > 65535)
 					|| (newTargetPort <= 0) || (newTargetPort > 65535))
 					{
 						sendMPCPMsg(key,context,"ADDSERVER: missing or invalid proxy_port/target_host/target_port.");
@@ -1672,7 +1699,7 @@ public class MUDProxy
 					else
 						oldHost = "";
 					if((oldHost.length()==0)
-					|| (oldProxyPort <= 0) || (oldProxyPort > 65535)
+					|| (oldProxyPort < 0) || (oldProxyPort > 65535)
 					|| (oldTargetPort <= 0) || (oldTargetPort > 65535))
 					{
 						sendMPCPMsg(key,context,"DELSERVER: missing or invalid proxy_port/target_host/target_port.");
