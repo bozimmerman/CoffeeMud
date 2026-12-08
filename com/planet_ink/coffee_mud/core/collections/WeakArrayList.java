@@ -68,7 +68,10 @@ public class WeakArrayList<T> extends AbstractList<T>
 	{
 		if(this.needsCleaning.get() && ((System.currentTimeMillis() - this.lastCleaning.get()) > cleanIntervalMs))
 			cleanReleased();
-		return super.remove(index);
+		final WeakReference<T> W=list.remove(index);
+		if(W==null)
+			return null;
+		return W.get();
 	}
 
 	@Override

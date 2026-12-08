@@ -153,6 +153,35 @@ public class Druid_MyPlants extends StdAbility
 		return null;
 	}
 
+	public static List<Item> myPlantList(final MOB mob)
+	{
+		final Vector<Item> V=new Vector<Item>();
+		for(final Room R : myPlantRooms(mob))
+		{
+			if(R!=null)
+			{
+				int i=0;
+				Item I=myPlant(R,mob,0);
+				while(I!=null)
+				{
+					V.addElement(I);
+					I=myPlant(R,mob,++i);
+				}
+			}
+		}
+		return V;
+	}
+
+	public static Item myPlantByNumber(final MOB mob, final int num)
+	{
+		if(num<1)
+			return null;
+		final List<Item> plants=myPlantList(mob);
+		if(num<=plants.size())
+			return plants.get(num-1);
+		return null;
+	}
+
 	public static List<Room> myAreaPlantRooms(final MOB mob, final Area A)
 	{
 		final List<Room> myPlantRooms = myPlantRooms(mob);
@@ -236,6 +265,16 @@ public class Druid_MyPlants extends StdAbility
 			myPlants = hisPlants;
 			allPlants.put(mob.Name(), hisPlants);
 		}
+		else
+		if(!myPlants.isEmpty())
+		{
+			// collected weak refs come back as null, and would shift later indexes
+			for(int i=myPlants.size()-1;i>=0;i--)
+			{
+				if(myPlants.get(i)==null)
+					myPlants.remove(i);
+			}
+		}
 		return myPlants;
 	}
 
@@ -261,7 +300,7 @@ public class Druid_MyPlants extends StdAbility
 			{
 			}
 		}
-		return myPlants;
+		return V;
 	}
 
 	public static List<Room> myPlantRooms(final MOB mob)
@@ -310,25 +349,17 @@ public class Druid_MyPlants extends StdAbility
 					CMLib.lister().fixColWidth(20,mob.session()),
 					CMLib.lister().fixColWidth(40,mob.session())
 				};
-				final List<Room> V=myPlantRooms(mob);
-				for(int v=0;v<V.size();v++)
+				final List<Item> plants=myPlantList(mob);
+				for(int p=0;p<plants.size();p++)
 				{
-					final Room R=V.get(v);
-					if(R!=null)
-					{
-						int i=0;
-						Item I=myPlant(R,mob,0);
-						while(I!=null)
-						{
-							yourPlants.append(CMStrings.padRight(""+(++plantNum),cols[0])+" ");
-							yourPlants.append(CMStrings.padRight(I.name(),cols[1])+" ");
-							yourPlants.append(CMStrings.padRight(R.displayText(mob),cols[2]));
-							yourPlants.append("\n\r");
-							I=myPlant(R,mob,++i);
-						}
-					}
+					final Item I=plants.get(p);
+					final Room R=CMLib.map().roomLocation(I);
+					yourPlants.append(CMStrings.padRight(""+(++plantNum),cols[0])+" ");
+					yourPlants.append(CMStrings.padRight(I.name(),cols[1])+" ");
+					yourPlants.append(CMStrings.padRight((R==null)?"":R.displayText(mob),cols[2]));
+					yourPlants.append("\n\r");
 				}
-				if(V.size()==0)
+				if(plants.size()==0)
 					commonTelL(mob,"You don't sense that there are ANY plants which are attuned to you.");
 				else
 					commonTelL(mob,"### Plant Name           Location\n\r@x1",yourPlants.toString());

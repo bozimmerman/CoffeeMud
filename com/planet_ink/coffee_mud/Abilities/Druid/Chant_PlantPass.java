@@ -93,7 +93,7 @@ public class Chant_PlantPass extends Chant
 	{
 		if(commands.size()<1)
 		{
-			mob.tell(L("You must specify the name of the location of one of your @x1.  Use your 'My Plants' skill if necessary.",getPlantsWord()));
+			mob.tell(L("You must specify the name or number of the location of one of your @x1.  Use your 'My Plants' skill if necessary.",getPlantsWord()));
 			return false;
 		}
 		final String areaName=CMParms.combine(commands,0).trim().toUpperCase();
@@ -108,10 +108,8 @@ public class Chant_PlantPass extends Chant
 		Room newRoom=null;
 		if(CMath.isInteger(areaName))
 		{
-			final List<Item> plants=Druid_MyPlants.getMyPlants(mob);
 			final int i=CMath.s_int(areaName);
-			if((i>0)&&(i<=plants.size()))
-				newRoom=CMLib.map().roomLocation(plants.get(i-1));
+			newRoom=CMLib.map().roomLocation(Druid_MyPlants.myPlantByNumber(mob,i));
 		}
 		else
 		{
@@ -128,7 +126,10 @@ public class Chant_PlantPass extends Chant
 		}
 		if(newRoom==null)
 		{
-			mob.tell(L("You can't seem to fixate on a place called '@x1', perhaps you have no @x2 there?",CMParms.combine(commands,0),getPlantsWord()));
+			if(CMath.isInteger(areaName))
+				mob.tell(L("You have no @x1 numbered '@x2'.  Use your 'My Plants' skill to see their numbers.",getPlantsWord(),CMParms.combine(commands,0)));
+			else
+				mob.tell(L("You can't seem to fixate on a place called '@x1', perhaps you have no @x2 there?",CMParms.combine(commands,0),getPlantsWord()));
 			return false;
 		}
 
