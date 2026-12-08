@@ -78,7 +78,7 @@ public class TransferRoom extends ThinRoom implements ForeignObject
 		&&(msg.target()==this)
 		&&(msg.source() instanceof MOB))
 		{
-			final MOB mob = (MOB)msg.source();
+			final MOB mob = msg.source();
 			Log.debugOut("MPCP/Foreign", "ok "+mob.Name()+" can="+canTransfer(mob)+" player="+mob.isPlayer());
 			if(!canTransfer(mob))
 				return false;
@@ -101,7 +101,8 @@ public class TransferRoom extends ThinRoom implements ForeignObject
 		final Session S = mob.session();
 		if((S == null) || (!S.getClientTelnetMode(Session.TELNET_MPCP)))
 		{
-			S.println(L("You feel " + Name() + " resist you; you must be connected through the proxy to pass."));
+			if(S!=null)
+				S.println(L("You feel " + Name() + " resist you; you must be connected through the proxy to pass."));
 			return false;
 		}
 		return true;
