@@ -243,7 +243,8 @@ public class ClanData extends StdWebMacro
 					else
 					{
 						final Pair<Clan,Integer> roleP=M.getClanRole(C.clanID());
-						authorized = (roleP.first==C)?(C.getAuthority(roleP.second.intValue(), Clan.Function.LIST_MEMBERS)!=Clan.Authority.CAN_NOT_DO):false;
+						if(roleP != null)
+							authorized = (roleP.first==C)?(C.getAuthority(roleP.second.intValue(), Clan.Function.LIST_MEMBERS)!=Clan.Authority.CAN_NOT_DO):false;
 					}
 				}
 				if(parms.containsKey("MEMBERSONLINE"))

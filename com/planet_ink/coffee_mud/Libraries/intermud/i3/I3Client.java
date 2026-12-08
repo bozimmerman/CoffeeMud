@@ -774,11 +774,17 @@ public class I3Client implements Runnable, Persistent, Serializable
 			}
 			// Figure out the packet type and send it to the mudlib
 			final String typeStr = ((String)data.elementAt(0)).trim().replace("-", "_");
-			final PacketType type = PacketType.valueOf(typeStr.toUpperCase());
+			final PacketType type = (PacketType)CMath.s_valueOf(PacketType.class,typeStr.toUpperCase());
 			if(type == null)
 			{
 				Log.errOut("Intermud","Unknown packet type: " + typeStr);
-				return;
+				try
+				{
+					while(input.available()>0)
+						input.skip(input.available());
+				}
+				catch (final IOException e) { }
+				continue;
 			}
 			Packet pkt = null;
 			final Class<? extends Packet> pktClass = type.packetClass;

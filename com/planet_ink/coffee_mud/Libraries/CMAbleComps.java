@@ -185,6 +185,8 @@ public class CMAbleComps extends StdLibrary implements AbilityComponents
 			else
 			if(I instanceof AutoBundler)
 				I=CMLib.materials().unbundle(I,amt[0],null);
+			if(I==null)
+				return false;
 			amt[0]-=I.numberOfItems();
 		}
 		else

@@ -1271,7 +1271,8 @@ public class RaceData extends StdWebMacro
 				}
 				if(parms.containsKey("ABILITIES"))
 				{
-					if(R.getAbilitiesDesc().length()>0)
+					final String ableDesc=R.getAbilitiesDesc();
+					if((ableDesc!=null)&&(ableDesc.length()>0))
 						str.append(R.getAbilitiesDesc()+", ");
 				}
 				if(parms.containsKey("EFFECTS"))
@@ -1284,15 +1285,17 @@ public class RaceData extends StdWebMacro
 				}
 				if(parms.containsKey("LANGS"))
 				{
-					if(R.getLanguagesDesc().length()>0)
+					final String langDesc=R.getLanguagesDesc();
+					if((langDesc!=null)&&(langDesc.length()>0))
 						str.append(R.getLanguagesDesc()+", ");
 				}
 
 				if(parms.containsKey("STARTINGEQ"))
 				{
-					if(R.outfit(null)!=null)
+					final List<Item> eq=R.outfit(null);
+					if(eq!=null)
 					{
-						for(final Item I : R.outfit(null))
+						for(final Item I : new XArrayList<Item>(eq))
 						{
 							if(I!=null)
 								str.append(super.helpHelp(I.Name())+", ");

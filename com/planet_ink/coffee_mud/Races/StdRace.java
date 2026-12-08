@@ -819,7 +819,7 @@ public class StdRace implements Race
 	{
 		if((items == null)||(items.size()==0))
 			return;
-		for(final Item I : items)
+		for(final Item I : new XArrayList<Item>(items))
 		{
 			I.setBaseValue(0);
 		}
@@ -2042,7 +2042,9 @@ public class StdRace implements Race
 	{
 		if((baseStatChgDesc == null)
 		||(dispChgDesc==null)
-		||(sensesChgDesc==null))
+		||(sensesChgDesc==null)
+		||(abilitiesDesc==null)
+		||(languagesDesc==null))
 		{
 			StringBuilder str=new StringBuilder("");
 			final Session sess = (Session)CMClass.getCommon("DefaultSession");
@@ -2115,11 +2117,14 @@ public class StdRace implements Race
 			for(final Iterator<Ability> e=ables.iterator();e.hasNext();)
 			{
 				A=e.next();
-				str = ((A.classificationCode()&Ability.ALL_ACODES)==Ability.ACODE_LANGUAGE)?lstr:astr;
-				str.append(A.name());
-				if(A.proficiency()>0)
-					str.append("("+A.proficiency()+"%)");
-				str.append(", ");
+				if(A!=null)
+				{
+					str = ((A.classificationCode()&Ability.ALL_ACODES)==Ability.ACODE_LANGUAGE)?lstr:astr;
+					str.append(A.name());
+					if(A.proficiency()>0)
+						str.append("("+A.proficiency()+"%)");
+					str.append(", ");
+				}
 			}
 			abilitiesDesc=astr.toString();
 			if(abilitiesDesc.endsWith(", "))

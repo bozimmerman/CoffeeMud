@@ -176,7 +176,10 @@ public class Fighter_Stance extends FighterSkill
 			if(lastVictimM != mob.getVictim())
 			{
 				lastVictimM=mob.getVictim();
-				lastVictimStancerA=(Fighter_Stance)lastVictimM.fetchEffect(ID());
+				if(lastVictimM != null)
+					lastVictimStancerA=(Fighter_Stance)lastVictimM.fetchEffect(ID());
+				else
+					lastVictimStancerA=null;
 				mob.recoverPhyStats();
 				mob.recoverMaxState();
 			}

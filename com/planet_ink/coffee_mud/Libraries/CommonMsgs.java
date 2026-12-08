@@ -2763,7 +2763,7 @@ public class CommonMsgs extends StdLibrary implements CommonCommands
 			return;
 		}
 		item.unWear();
-		if(!CMath.bset(msg.targetMajor(),CMMsg.MASK_OPTIMIZE))
+		if(!CMath.bset(msg.targetMajor(),CMMsg.MASK_OPTIMIZE) && (mob.location()!=null))
 			mob.location().recoverRoomStats();
 	}
 

@@ -1622,6 +1622,9 @@ public class MiniJSON
 		if(val==null)
 			str.append(NULL_STR);
 		else
+		if(type==null)
+			str.append(fromPOJOFieldtoJSON(val.getClass(),val));
+		else
 		if(type.isArray())
 		{
 			str.append("[");
@@ -1651,7 +1654,7 @@ public class MiniJSON
 					str.append(",");
 				final Object mapVal = map.get(e);
 				str.append("\"").append(e.toString()).append("\":");
-				str.append(fromPOJOFieldtoJSON(mapVal.getClass().getComponentType(),mapVal));
+				str.append(fromPOJOFieldtoJSON(mapVal==null?null:mapVal.getClass().getComponentType(),mapVal));
 			}
 			str.append("}");
 		}

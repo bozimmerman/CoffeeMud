@@ -441,7 +441,7 @@ public class GenAbility extends StdAbility
 		else
 		{
 			List<String> targWords = commands;
-			if(nargs > 1)
+			if((nargs > 1)&&(commands.size()>0))
 			{
 				targWords = new XVector<String>(commands.get(0));
 				if(commands.size()>nargs)
