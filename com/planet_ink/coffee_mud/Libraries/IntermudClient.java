@@ -971,8 +971,10 @@ public class IntermudClient implements IntermudInterface
 
 	protected List<String> getIMC2MudList(final boolean coffeemudOnly)
 	{
-		final Hashtable<String,REMOTEINFO> l=imc2.query_muds();
 		final Vector<String> V=new Vector<String>();
+		if(!imc2online())
+			return V;
+		final Hashtable<String,REMOTEINFO> l=imc2.query_muds();
 		for(final Enumeration<REMOTEINFO> e=l.elements();e.hasMoreElements();)
 		{
 			final REMOTEINFO r = e.nextElement();
@@ -1299,9 +1301,7 @@ public class IntermudClient implements IntermudInterface
 		case I3:
 			return getI3MudList(coffeemudOnly);
 		case IMC2:
-			if(this.isOnline(InterProto.IMC2))
-				return getIMC2MudList(coffeemudOnly);
-			break;
+			return getIMC2MudList(coffeemudOnly);
 		}
 		return new Vector<String>(0);
 	}
