@@ -129,7 +129,7 @@ public class Monger extends StdCharClass
 	public void initializeClass()
 	{
 		super.initializeClass();
-		// spec @ /arc/_COFEHAS/Design_Docs/Future/Monger.txt
+		// spec @ /arc/_HOME/_dev/data/cmprojwk/Monger_Spec_Monger.txt 
 		CMLib.ableMapper().addCharAbilityMapping(ID(),1,"Skill_Write",true);
 		CMLib.ableMapper().addCharAbilityMapping(ID(),1,"Specialization_ThrownWeapon",true);
 		CMLib.ableMapper().addCharAbilityMapping(ID(),1,"Skill_Recall",25,true);
@@ -139,7 +139,7 @@ public class Monger extends StdCharClass
 		CMLib.ableMapper().addCharAbilityMapping(ID(),1,"SelfInvesting",100,true);
 		CMLib.ableMapper().addCharAbilityMapping(ID(),1,"SnakeOilSelling",false);
 //		CMLib.ableMapper().addCharAbilityMapping(ID(),1,"Barking",true);
-//		CMLib.ableMapper().addCharAbilityMapping(ID(),2,"Moneychanging",true);
+		CMLib.ableMapper().addCharAbilityMapping(ID(),2,"Moneychanging",true);
 //		CMLib.ableMapper().addCharAbilityMapping(ID(),2,"Gossip Mongering",false);
 //		CMLib.ableMapper().addCharAbilityMapping(ID(),3,"Mongering",true);
 //		CMLib.ableMapper().addCharAbilityMapping(ID(),3,"Swindling",true);
