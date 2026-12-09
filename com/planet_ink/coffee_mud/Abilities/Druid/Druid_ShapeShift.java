@@ -507,14 +507,17 @@ public class Druid_ShapeShift extends StdAbility
 		final Room R=targetM.location();
 		if(R==null)
 			return false;
-		for(final Enumeration<Ability> a=targetM.personalEffects();a.hasMoreElements();)
+		if((commands.size()==0)||(!commands.get(0).equalsIgnoreCase("list")))
 		{
-			final Ability A=a.nextElement();
-			if((A!=null)
-			&&((A instanceof Druid_ShapeShift)||(A instanceof Druid_Krakenform)))
+			for(final Enumeration<Ability> a=targetM.personalEffects();a.hasMoreElements();)
 			{
-				A.unInvoke();
-				return true;
+				final Ability A=a.nextElement();
+				if((A!=null)
+				&&((A instanceof Druid_ShapeShift)||(A instanceof Druid_Krakenform)))
+				{
+					A.unInvoke();
+					return true;
+				}
 			}
 		}
 

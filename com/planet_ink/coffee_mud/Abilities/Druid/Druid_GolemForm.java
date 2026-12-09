@@ -299,15 +299,6 @@ public class Druid_GolemForm extends StdAbility
 		final Room R=targetM.location();
 		if(R==null)
 			return false;
-		for(final Enumeration<Ability> a=targetM.personalEffects();a.hasMoreElements();)
-		{
-			final Ability A=a.nextElement();
-			if((A instanceof Druid_GolemForm))
-			{
-				A.unInvoke();
-				return true;
-			}
-		}
 
 		final int qualClassLevel=CMLib.ableMapper().qualifyingClassLevel(mob,this)+(2*getXLEVELLevel(mob));
 		int classLevel=qualClassLevel-CMLib.ableMapper().qualifyingLevel(mob,this);
@@ -316,7 +307,7 @@ public class Druid_GolemForm extends StdAbility
 		final String choice=(mob.isMonster()||(commands.size()==0)||(mob != targetM))?
 				getRaceName(classLevel-1):
 				CMParms.combine(commands,0);
-		if(choice.trim().length()>0)
+		if(choice.equalsIgnoreCase("list"))
 		{
 			final StringBuffer buf=new StringBuffer(L("Golem Forms:\n\r"));
 			final List<String> choices=new ArrayList<String>();
@@ -328,16 +319,31 @@ public class Druid_GolemForm extends StdAbility
 					choices.add(s);
 					buf.append(s+"\n\r");
 				}
+			}
+			mob.tell(buf.toString());
+			return true;
+		}
+
+		for(final Enumeration<Ability> a=targetM.personalEffects();a.hasMoreElements();)
+		{
+			final Ability A=a.nextElement();
+			if((A instanceof Druid_GolemForm))
+			{
+				A.unInvoke();
+				return true;
+			}
+		}
+
+		if(choice.trim().length()>0)
+		{
+			for(int i=0;i<classLevel;i++)
+			{
+				final String s=getRaceName(i);
 				if(CMLib.english().containsString(s,choice))
 				{
 					classLevel=i;
 					break;
 				}
-			}
-			if(choice.equalsIgnoreCase("list"))
-			{
-				mob.tell(buf.toString());
-				return true;
 			}
 		}
 
