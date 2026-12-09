@@ -36,8 +36,6 @@ import java.util.*;
 */
 public class MasterCooking extends Cooking
 {
-	private String	cookingID	= "";
-
 	@Override
 	public String ID()
 	{

@@ -40,6 +40,8 @@ import java.util.*;
 */
 public class Cooking extends EnhancedCraftingSkill implements ItemCraftor
 {
+	protected String	cookingID	= "";
+
 	@Override
 	public String ID()
 	{
@@ -406,7 +408,16 @@ public class Cooking extends EnhancedCraftingSkill implements ItemCraftor
 								else
 								if(cookingPot.owner() instanceof MOB)
 									cookingPot.owner().addItem(food);
-								CMLib.achievements().possiblyBumpAchievement(mob, AchievementLibrary.Event.CRAFTING, 1, this, buildingI);
+								final String oldCookingID = cookingID;
+								try
+								{
+									cookingID="";
+									CMLib.achievements().possiblyBumpAchievement(mob, AchievementLibrary.Event.CRAFTING, 1, this, buildingI);
+								}
+								finally
+								{
+									cookingID=oldCookingID;
+								}
 								food.setContainer(cookingPot);
 								liquidProduced |= (((food.material()&RawMaterial.MATERIAL_MASK)==RawMaterial.MATERIAL_LIQUID)
 												&&(cookingPot instanceof Drink));

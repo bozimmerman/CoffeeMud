@@ -36,8 +36,6 @@ import java.util.*;
 */
 public class MasterDistilling extends Distilling
 {
-	private String	cookingID	= "";
-
 	@Override
 	public String ID()
 	{
