@@ -376,6 +376,12 @@ public class CoffeeShops extends StdLibrary implements ShoppingLibrary
 					str.append(L("\n\rWeap. Type : @x1",L(CMStrings.capitalizeAndLower(Weapon.TYPE_DESCS[weaponType]))));
 					final int weaponClass = ((Weapon)I).weaponClassification();
 					str.append(L("\n\rWeap. Class: @x1",L(CMStrings.capitalizeAndLower(Weapon.CLASS_DESCS[weaponClass])))).append(handedNess);
+					if(I instanceof AmmunitionWeapon)
+					{
+						final String ammoType = ((AmmunitionWeapon)I).ammunitionType();
+						if((ammoType!=null)&&(ammoType.length()>0))
+							str.append(L("\n\rAmmo Type  : @x1",L(CMStrings.capitalizeAndLower(ammoType))));
+					}
 				}
 				else
 				if(I instanceof Armor)
@@ -412,6 +418,13 @@ public class CoffeeShops extends StdLibrary implements ShoppingLibrary
 					}
 					if(((Armor)I).getClothingLayer()!= 0)
 						str.append(L("\n\rLayer      : ") + ((Armor)I).getClothingLayer());
+				}
+				else
+				if(I instanceof Ammunition)
+				{
+					final String ammoType = ((Ammunition)I).ammunitionType();
+					if((ammoType!=null)&&(ammoType.length()>0))
+						str.append(L("\n\rAmmo Type  : @x1",L(CMStrings.capitalizeAndLower(ammoType))));
 				}
 			}
 			str.append(L("\n\rDescription: @x1",E.description()));
