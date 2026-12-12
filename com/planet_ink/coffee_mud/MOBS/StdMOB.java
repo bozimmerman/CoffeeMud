@@ -935,10 +935,10 @@ public class StdMOB implements MOB
 		if(deity != null)
 			deity.affectCharStats(this, charStats);
 
+		charStats.getMyRace().affectCharStats(this, charStats);
 		final int num = charStats.numClasses();
 		for(int c = 0; c < num; c++)
 			charStats.getMyClass(c).affectCharStats(this, charStats);
-		charStats.getMyRace().affectCharStats(this, charStats);
 		baseCharStats.getMyRace().agingAffects(this, baseCharStats, charStats);
 		eachEffect(affectCharStats);
 		eachItem(affectCharStats);
