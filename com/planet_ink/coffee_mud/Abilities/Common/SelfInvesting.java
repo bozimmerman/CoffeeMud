@@ -111,6 +111,16 @@ public class SelfInvesting extends StdSkill
 		return USAGE_MANA;
 	}
 
+	/**
+	 * This ability consumes all of the players mana, which also requires
+	 * the player to be at maximum mana to use it.
+	 */
+	@Override
+	protected int overrideMana()
+	{
+		return Ability.COST_ALL;
+	}
+
 	private volatile long lastInvestment = 0;
 	private volatile double bankedValue = 0.0;
 
@@ -307,27 +317,29 @@ public class SelfInvesting extends StdSkill
 			amount = maxXPPerUse;
 		}
 
+		final String currency = CMLib.beanCounter().getCurrency(mob);
+		if(CMLib.beanCounter().getTotalAbsoluteValue(mob, currency) < amount)
+		{
+			mob.tell(L("You need @x1 to invest that much.", CMLib.beanCounter().nameCurrencyLong(currency, amount)));
+			return false;
+		}
+
 		if(!super.invoke(mob, commands, givenTarget, auto, asLevel))
 			return false;
-		final boolean success = super.proficiencyCheck(mob, 0, auto);
-		if(success)
+		// this ability is granted at 100% and, per spec, never fails
+		final CMMsg msg = CMClass.getMsg(mob, null, this,
+				CMMsg.MSG_NOISYMOVEMENT,
+				L("<S-NAME> invest(s) <S-HIS-HER> sales earnings into personal experience."));
+		if(mob.location().okMessage(mob, msg))
 		{
-			final CMMsg msg = CMClass.getMsg(mob, null, this,
-					CMMsg.MSG_NOISYMOVEMENT,
-					L("<S-NAME> invest(s) <S-HIS-HER> sales earnings into personal experience."));
-			if(mob.location().okMessage(mob, msg))
-			{
-				mob.location().send(mob, msg);
-				setBankedValue(mob, bankValue - amount);
-				setLastInvestmentDay(mob, currentMudDay);
-				CMLib.leveler().postExperience(mob, "ABILITY:" + ID(), null, null, amount, true);
-				mob.tell(L("You have converted @x1 worth of sales into @x1 experience points.", "" + amount));
-				mob.tell(L("Remaining bank balance: @x1.", "" + (bankValue - amount)));
-			}
+			mob.location().send(mob, msg);
+			CMLib.beanCounter().subtractMoney(mob, currency, amount);
+			setBankedValue(mob, bankValue - amount);
+			setLastInvestmentDay(mob, currentMudDay);
+			CMLib.leveler().postExperience(mob, "ABILITY:" + ID(), null, null, amount, true);
+			mob.tell(L("You have spent @x1 to gain @x2 experience points.", CMLib.beanCounter().nameCurrencyLong(currency, amount), "" + amount));
+			mob.tell(L("Remaining bank balance: @x1.", "" + (bankValue - amount)));
 		}
-		else
-			super.beneficialVisualFizzle(mob, null, L("<S-NAME> fail(s) to invest in <S-HIM-HERSELF>."));
-
-		return success;
+		return true;
 	}
 }

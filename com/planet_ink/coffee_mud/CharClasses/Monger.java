@@ -206,7 +206,7 @@ public class Monger extends StdCharClass
 	@SuppressWarnings("unchecked")
 	private final Pair<String,Integer>[] minimumStatRequirements=new Pair[]
 	{
-		new Pair<String,Integer>("Consitution",Integer.valueOf(5)),
+		new Pair<String,Integer>("Constitution",Integer.valueOf(5)),
 		new Pair<String,Integer>("Charisma",Integer.valueOf(5))
 	};
 
@@ -266,6 +266,9 @@ public class Monger extends StdCharClass
 	@Override
 	public void executeMsg(final Environmental host, final CMMsg msg)
 	{
+		if((host instanceof MOB)
+		&&(((MOB)host).charStats().getCurrentClass()==this))
+			visitationBonusMessage(host, msg);
 		super.executeMsg(host, msg);
 	}
 
