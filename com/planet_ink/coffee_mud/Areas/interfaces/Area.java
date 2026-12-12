@@ -523,6 +523,26 @@ public interface Area extends Economics, PhysicalAgent, Places
 	public boolean isAreaStatsLoaded();
 
 	/**
+	 * When rooms set or change their resources, they can notify the 
+	 * area here, allowing resource survey counts to be accumulated
+	 * and maintained.
+	 * @see Area#getResourceSurvey()
+	 * 
+	 * @param oldCode the previous resource, or -1
+	 * @param newCode the new resource code
+	 */
+	public void setResourceChange(final int oldCode, final int newCode);
+	
+	/**
+	 * Returns a map of resource codes to the number of rooms in the area
+	 * in which they currently appear.
+	 * @see Area#setResourceChange(int, int)
+	 * 
+	 * @return the survey
+	 */
+	public Map<Integer,int[]> getResourceSurvey();
+	
+	/**
 	 * Returns the most common race in the area, or null if one is either
 	 * not determined yet, or the area is unpopulated.
 	 * This is derived from the area istats.

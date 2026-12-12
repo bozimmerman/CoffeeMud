@@ -73,6 +73,8 @@ public class StdBoardableShip implements Area, Boardable, PrivateProperty
 	protected STreeMap<String,String>	blurbFlags		= new STreeMap<String,String>();
 	protected List<Pair<Room,Integer>>	shipExitCache	= new SLinkedList<Pair<Room,Integer>>();
 	protected STreeSet<String>			tags			= null;
+	
+	private final static Map<Integer,int[]> emptySurvey = new ReadOnlyMap<Integer,int[]>(new TreeMap<Integer,int[]>());
 
 	@Override
 	public void initializeClass()
@@ -1828,6 +1830,17 @@ public class StdBoardableShip implements Area, Boardable, PrivateProperty
 	@Override
 	public void delMetroRoom(final Room R)
 	{
+	}
+
+	@Override
+	public void setResourceChange(int oldCode, int newCode)
+	{
+	}
+
+	@Override
+	public Map<Integer, int[]> getResourceSurvey()
+	{
+		return emptySurvey;
 	}
 
 	@Override

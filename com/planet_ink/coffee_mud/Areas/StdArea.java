@@ -86,6 +86,7 @@ public class StdArea implements Area
 	protected SVector<String>			subOps			= new SVector<String>(1);
 	protected SVector<ScriptingEngine>	scripts			= new SVector<ScriptingEngine>(1);
 	protected STreeSet<String>			tags			= null;
+	protected Map<Integer,int[]>rscSurvey				= new TreeMap<Integer,int[]>();
 	protected Area						me				= this;
 	protected TimeClock					myClock			= null;
 	protected Climate					climateObj		= (Climate) CMClass.getCommon("DefaultClimate");
@@ -532,6 +533,37 @@ public class StdArea implements Area
 	public void setArchivePath(final String pathFile)
 	{
 		archPath = pathFile;
+	}
+
+	@Override
+	public void setResourceChange(int oldCode, int newCode)
+	{
+		// like much here, needs to be generally but not necc perfectly correct
+		synchronized(rscSurvey)
+		{
+			if(oldCode >= 0)
+			{
+				final Integer oldI = Integer.valueOf(oldCode);
+				int[] is = rscSurvey.get(oldI);
+				if((is!=null)&&(is[0]>0))
+					is[0]--;
+			}
+			if(newCode >= 0)
+			{
+				final Integer newI = Integer.valueOf(newCode);
+				int[] is = rscSurvey.get(newI);
+				if(is!=null)
+					is[0]++;
+				else
+					rscSurvey.put(newI, new int[] { 1 });
+			}
+		}
+	}
+
+	@Override
+	public Map<Integer, int[]> getResourceSurvey()
+	{
+		return rscSurvey;
 	}
 
 	@Override

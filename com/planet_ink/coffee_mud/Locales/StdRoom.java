@@ -684,6 +684,8 @@ public class StdRoom implements Room
 	@Override
 	public void setResource(final int resourceCode)
 	{
+		if((resourceCode != myResource)&&(this.myArea!=null))
+			this.myArea.setResourceChange(myResource, resourceCode);
 		myResource=resourceCode;
 		lastResourceTime= (resourceCode>=0) ? lastResourceTime=System.currentTimeMillis() : 0;
 	}
