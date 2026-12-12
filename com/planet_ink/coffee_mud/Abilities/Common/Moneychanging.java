@@ -518,18 +518,19 @@ public class Moneychanging extends StdSkill
 		else
 			doneMsg = L("<S-NAME> prepare(s) to change money for a @x1 fee, using the coins in '@x2'.", feeStr, newContainer);
 		final CMMsg msg = CMClass.getMsg(mob, null, this, CMMsg.MSG_QUIETMOVEMENT, doneMsg);
-		if(!mob.location().okMessage(mob, msg))
-			return false;
-		mob.location().send(mob, msg);
+		if(mob.location().okMessage(mob, msg))
+		{
+			mob.location().send(mob, msg);
 
-		final Moneychanging A = (Moneychanging)this.copyOf();
-		A.containerName = newContainer;
-		A.feePct = newFee;
-		A.setMiscText(A.text());
-		if(oldA != null)
-			mob.delEffect(oldA);
-		mob.addEffect(A);
-		mob.recoverPhyStats();
+			final Moneychanging A = (Moneychanging)this.copyOf();
+			A.containerName = newContainer;
+			A.feePct = newFee;
+			A.setMiscText(A.text());
+			if(oldA != null)
+				mob.delEffect(oldA);
+			mob.addEffect(A);
+			mob.recoverPhyStats();
+		}
 		return true;
 	}
 }
