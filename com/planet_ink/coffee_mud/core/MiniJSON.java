@@ -4,7 +4,6 @@ import java.lang.reflect.Array;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.math.BigDecimal;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -332,7 +331,10 @@ public class MiniJSON
 	 */
 	public static String toJSONString(final String value)
 	{
-		return toJSONString(value.getBytes(StandardCharsets.UTF_8));
+		final StringBuilder strBldr=new StringBuilder("");
+		for(int i=0;i<value.length();i++)
+			appendJSONChar(strBldr, value.charAt(i));
+		return strBldr.toString();
 	}
 
 
@@ -346,43 +348,53 @@ public class MiniJSON
 	public static String toJSONString(final byte[] value)
 	{
 		final StringBuilder strBldr=new StringBuilder("");
-		for(final byte c : value)
-		{
-			switch((char)c)
-			{
-			case '\"':
-			case '\\':
-				strBldr.append('\\').append((char)c);
-				break;
-			case '\b':
-				strBldr.append('\\').append('b');
-				break;
-			case '\f':
-				strBldr.append('\\').append('f');
-				break;
-			case '\n':
-				strBldr.append('\\').append('n');
-				break;
-			case '\r':
-				strBldr.append('\\').append('r');
-				break;
-			case '\t':
-				strBldr.append('\\').append('t');
-				break;
-			default:
-				if (isASCIIViewable((char)c))
-					strBldr.append((char)c);
-				else
-				{
-					final int sixteenBits = 0xffff;
-					String hex = ZEROES + Integer.toHexString(c & sixteenBits);
-					hex = hex.substring(hex.length() - ZEROES_LEN);
-					strBldr.append("\\u"+hex.toLowerCase());
-				}
-				break;
-			}
-		}
+		for(final byte b : value)
+			appendJSONChar(strBldr, (char)(b & 0xff));
 		return strBldr.toString();
+	}
+
+	/**
+	 * Appends the given character to the given string builder, escaped
+	 * as needed to be safe inside a JSON string.  Anything outside of
+	 * the viewable ascii range becomes a unicode escape of the char value.
+	 *
+	 * @param strBldr the string builder to append to
+	 * @param c the unsafe character
+	 */
+	private static void appendJSONChar(final StringBuilder strBldr, final char c)
+	{
+		switch(c)
+		{
+		case '\"':
+		case '\\':
+			strBldr.append('\\').append(c);
+			break;
+		case '\b':
+			strBldr.append('\\').append('b');
+			break;
+		case '\f':
+			strBldr.append('\\').append('f');
+			break;
+		case '\n':
+			strBldr.append('\\').append('n');
+			break;
+		case '\r':
+			strBldr.append('\\').append('r');
+			break;
+		case '\t':
+			strBldr.append('\\').append('t');
+			break;
+		default:
+			if (isASCIIViewable(c))
+				strBldr.append(c);
+			else
+			{
+				String hex = ZEROES + Integer.toHexString(c);
+				hex = hex.substring(hex.length() - ZEROES_LEN);
+				strBldr.append("\\u"+hex.toLowerCase());
+			}
+			break;
+		}
 	}
 
 	/**
@@ -903,12 +915,8 @@ public class MiniJSON
 			return StringParseState.HEX4;
 		case HEX4:
 		{
-			byte b = getHexNybble(c,index[0]);
-			final byte[] hexBuf=new byte[] {
-				(byte)((((byte[])subObj[0])[0] << 4) | ((byte[])subObj[0])[1]),
-				(byte)((((byte[])subObj[0])[2] << 4) | b)
-			};
-			str.append(new String(hexBuf, StandardCharsets.UTF_16));
+			final byte[] hexBuf=(byte[])subObj[0];
+			str.append((char)((hexBuf[0] << 12) | (hexBuf[1] << 8) | (hexBuf[2] << 4) | getHexNybble(c,index[0])));
 			return StringParseState.DEFAULT;
 		}
 		}
