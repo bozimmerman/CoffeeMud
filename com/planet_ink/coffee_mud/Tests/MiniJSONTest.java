@@ -136,6 +136,9 @@ public class MiniJSONTest extends StdTest
 			result = json.parse("\"hello\\u0020world\"");
 			if(!(result instanceof String) || !result.equals("hello world"))
 				return "Error#5.5: unicode in string failed";
+			result = json.parse("\"\\ud83d\\ude00\"");
+			if(!(result instanceof String) || !result.equals("\uD83D\uDE00"))
+				return "Error#5.6: unicode surrogate pair failed";
 
 			// Test 6: complex escaped string round-trip via toJSONString
 			String original = "hello\nworld\t\"quote\"\\backslash";
@@ -148,6 +151,13 @@ public class MiniJSONTest extends StdTest
 			result = json.parse(jsonStr);
 			if(!(result instanceof String) || !result.equals(original))
 				return "Error#6.2: roundtrip control chars failed";
+			original = "caf\u00e9 \u00a9 \u65e5\u672c \uD83D\uDE00";
+			jsonStr = MiniJSON.toJSONString(original);
+			if(!jsonStr.equals("caf\\u00e9 \\u00a9 \\u65e5\\u672c \\ud83d\\ude00"))
+				return "Error#6.3: non-ascii escaping failed: "+jsonStr;
+			result = json.parse("\""+jsonStr+"\"");
+			if(!(result instanceof String) || !result.equals(original))
+				return "Error#6.4: roundtrip non-ascii failed";
 
 			// Test 7: integer numbers
 			result = json.parse("0");
