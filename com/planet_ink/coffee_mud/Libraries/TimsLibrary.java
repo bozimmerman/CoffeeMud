@@ -35,11 +35,11 @@ import java.util.*;
 public class TimsLibrary extends StdLibrary implements ItemBalanceLibrary
 {
 	@SuppressWarnings("rawtypes")
-	private static TreeMap		cachedCalculations	= new TreeMap();
+	private static final STreeMap	cachedCalculations	= new STreeMap();
 	@SuppressWarnings("rawtypes")
-	private static TreeMap		cachedStats			= new TreeMap();
-	private static Character	iTypeW				= Character.valueOf('W');
-	private static Character	iTypeA				= Character.valueOf('A');
+	private static final STreeMap	cachedStats			= new STreeMap();
+	private static Character		iTypeW				= Character.valueOf('W');
+	private static Character		iTypeA				= Character.valueOf('A');
 
 	@Override
 	public String ID()
@@ -118,30 +118,30 @@ public class TimsLibrary extends StdLibrary implements ItemBalanceLibrary
 	}
 
 	@SuppressWarnings({ "rawtypes", "unchecked" })
-	protected static TreeMap getOrAddToCache(final TreeMap m, final Object key)
+	protected static STreeMap getOrAddToCache(final STreeMap m, final Object key)
 	{
-		TreeMap m1 = (TreeMap)m.get(key);
+		STreeMap m1 = (STreeMap)m.get(key);
 		if(m1 == null)
 		{
-			m1 = new TreeMap();
+			m1 = new STreeMap();
 			m.put(key, m1);
 		}
 		return m1;
 	}
 
 	@SuppressWarnings("rawtypes")
-	protected static TreeMap getLevelCache(final int... keys)
+	protected static STreeMap getLevelCache(final int... keys)
 	{
-		TreeMap m = TimsLibrary.cachedCalculations;
+		STreeMap m = TimsLibrary.cachedCalculations;
 		for(final int key : keys)
 			m = getOrAddToCache(m, Integer.valueOf(key));
 		return m;
 	}
 
 	@SuppressWarnings("rawtypes")
-	protected static TreeMap getStatCache(final int... keys)
+	protected static STreeMap getStatCache(final int... keys)
 	{
-		TreeMap m = TimsLibrary.cachedStats;
+		STreeMap m = TimsLibrary.cachedStats;
 		for(final int key : keys)
 			m = getOrAddToCache(m, Integer.valueOf(key));
 		return m;
@@ -163,7 +163,7 @@ public class TimsLibrary extends StdLibrary implements ItemBalanceLibrary
 		final int[] adjustments = timsBaseAdjustments(savedI,getBaseAdjusterAbility(props));
 		final Character ityp;
 		@SuppressWarnings("rawtypes")
-		final TreeMap cache;
+		final STreeMap cache;
 		if(itemI instanceof Weapon)
 		{
 			ityp=TimsLibrary.iTypeW;
@@ -1182,7 +1182,7 @@ public class TimsLibrary extends StdLibrary implements ItemBalanceLibrary
 
 		final int iweight = CMath.minMax(I.basePhyStats().weight()<1?8:1, I.basePhyStats().weight(), 40);
 		@SuppressWarnings("rawtypes")
-		final TreeMap m = TimsLibrary.getStatCache(material,wclass,reach,hands,iweight,
+		final STreeMap m = TimsLibrary.getStatCache(material,wclass,reach,hands,iweight,
 										(int)(worndata&0xffffff),(int)((worndata>>32)&0xffffff),level);
 		if(I instanceof Weapon)
 		{
