@@ -1525,10 +1525,13 @@ public class StdRoom implements Room
 		for(int v=0;v<V.size();v++)
 		{
 			final Item i2=V.get(v);
-			o.delItem(i2);
-			if(o.isContent(i2))
+			final ItemPossessor io=i2.owner();
+			if(io!=null)
+				io.delItem(i2);
+			if((io!=o)&&(o.isContent(i2)))
 				o.delItem(i2);
-			addItem(i2);
+			if(!isContent(i2))
+				addItem(i2);
 		}
 		item.setContainer(null);
 
@@ -2384,7 +2387,9 @@ public class StdRoom implements Room
 
 	protected void insertItemUpTop(final Item item)
 	{
-		if((item!=null)&&(!item.amDestroyed()))
+		if((item!=null)
+		&&(!item.amDestroyed())
+		&&(!contents.contains(item)))
 		{
 			item.setOwner(this);
 			if(!contents.isEmpty())
@@ -2398,7 +2403,7 @@ public class StdRoom implements Room
 	@Override
 	public void addItem(final Item item)
 	{
-		if((item!=null)&&(!item.amDestroyed()))
+		if((item!=null)&&(!item.amDestroyed())&&(!contents.contains(item)))
 		{
 			item.setOwner(this);
 			contents.addElement(item);
