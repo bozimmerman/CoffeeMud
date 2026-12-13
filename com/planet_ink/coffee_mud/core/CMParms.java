@@ -3451,6 +3451,36 @@ public class CMParms
 	}
 
 	/**
+	 * Converts the given objects to their string values
+	 * and returns them, delimited.  If any values contains
+	 * a semicolon, the semicolon is escaped.
+	 * @param list the objects as strings to return
+	 * @param delimiter the delimiter
+	 * @return the delimited list
+	 */
+	public final static String toSafeDelimitedListString(final Object[] list, final char delimiter)
+	{
+		final StringBuilder buf1=new StringBuilder("");
+		StringBuilder s=null;
+		for(int l=0;l<list.length;l++)
+		{
+			s=new StringBuilder(list[l].toString());
+			for(int i=0;i<s.length();i++)
+			{
+				if((s.charAt(i)=='\\')||(s.charAt(i)==delimiter))
+				{
+					s.insert(i,'\\');
+					i++;
+				}
+			}
+			buf1.append(s.toString());
+			if(l<list.length-1)
+				buf1.append(delimiter);
+		}
+		return buf1.toString();
+	}
+
+	/**
 	 * Parses the given semicolon-delimited list of strings and returns
 	 * the list as a list.  If any of the values contained escaped-semicolons,
 	 * the values are unesccaped.
