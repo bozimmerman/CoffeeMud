@@ -12,7 +12,7 @@
 10. Prompt now supports showing room domain type.
 11. Hidden exits are now also hidden from gmcp and other mapping protocols unless the player can see them.
 12. New Scriptable triggers: AGE_PROG, FOLLOW_PROG, UNFOLLOW_PROG
-13. New skills: Thrown Weapon Specialization
+13. New skills: Thrown Weapon Specialization, Find Caravan
 14. LLM settings now support categories, to disable or alter LLM subsystems.
 15. SHELL now has redirection > >>, and ability to run normal commands (for redirection)
 16. Can now LIST MISCHELP and LIST MISCAHELP to see your custom help entries not covered elsewhere.
