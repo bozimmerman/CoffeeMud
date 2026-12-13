@@ -92,7 +92,7 @@ public class Barking extends StdSkill
 	@Override
 	public int classificationCode()
 	{
-		return Ability.ACODE_SKILL | Ability.DOMAIN_INFLUENTIAL;
+		return Ability.ACODE_COMMON_SKILL | Ability.DOMAIN_INFLUENTIAL;
 	}
 
 	private final static String[] barkTemplates = new String[]

@@ -73,7 +73,7 @@ public class GossipMongering extends StdSkill
 	@Override
 	public int classificationCode()
 	{
-		return Ability.ACODE_SKILL | Ability.DOMAIN_ECONOMIC;
+		return Ability.ACODE_COMMON_SKILL | Ability.DOMAIN_ECONOMIC;
 	}
 
 	@Override

@@ -144,9 +144,9 @@ public class Monger extends StdCharClass
 //		CMLib.ableMapper().addCharAbilityMapping(ID(),3,"Mongering",true);
 		CMLib.ableMapper().addCharAbilityMapping(ID(),3,"Swindling",false);
 //		CMLib.ableMapper().addCharAbilityMapping(ID(),4,"Watching",true);
-//		CMLib.ableMapper().addCharAbilityMapping(ID(),4,"Appraise",true);
-//		CMLib.ableMapper().addCharAbilityMapping(ID(),4,"MakeTradeContacts",false);
-//		CMLib.ableMapper().addCharAbilityMapping(ID(),5,"Wainwrighting",false);
+		CMLib.ableMapper().addCharAbilityMapping(ID(),4,"Thief_Appraise",true);
+		CMLib.ableMapper().addCharAbilityMapping(ID(),4,"MakeTradeContacts",true);
+		CMLib.ableMapper().addCharAbilityMapping(ID(),5,"Wainwrighting",false);
 //		CMLib.ableMapper().addCharAbilityMapping(ID(),5,"Advertising",true);
 //		CMLib.ableMapper().addCharAbilityMapping(ID(),6,"FindCaravan",true);
 //		CMLib.ableMapper().addCharAbilityMapping(ID(),6,"FoodMarketeering",true);
@@ -162,8 +162,8 @@ public class Monger extends StdCharClass
 //		CMLib.ableMapper().addCharAbilityMapping(ID(),11,"Mongership3",false);
 //		CMLib.ableMapper().addCharAbilityMapping(ID(),11,"Auctioneering",true);
 //		CMLib.ableMapper().addCharAbilityMapping(ID(),11,"Lore",false);
-//		CMLib.ableMapper().addCharAbilityMapping(ID(),12,"CargoLoading",true);
-//		CMLib.ableMapper().addCharAbilityMapping(ID(),12,"CaravanTravel",true);
+		CMLib.ableMapper().addCharAbilityMapping(ID(),12,"CargoLoading",true);
+		CMLib.ableMapper().addCharAbilityMapping(ID(),12,"Skill_CaravanTravel",true);
 //		CMLib.ableMapper().addCharAbilityMapping(ID(),12,"InsiderTrading",false);
 //		CMLib.ableMapper().addCharAbilityMapping(ID(),13,"Dealing",true);
 //		CMLib.ableMapper().addCharAbilityMapping(ID(),13,"FencingLoot",false);
