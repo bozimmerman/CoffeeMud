@@ -35,13 +35,13 @@ import java.util.*;
 */
 
 /**
- * The shopkeeper's little book of names.  Each contact is a record holding
- * the contact's name, their trade, the area and the room they were met in.
- * The records live on the character's copy of this skill, so the book
- * outlives the rooms and the shopkeepers written in it, and is there to be
- * read the moment the character logs in.  The book itself is never shown
- * in the character's affects, since a page of names is not a condition the
- * character is under.
+ * The shopkeeper's little book of names.  Each contact is a record of four
+ * fields -- name, type, area and room -- escaped and piped together into a
+ * single record, with the records themselves escaped and semicolon delimited
+ * on the character's copy of this skill, so the book outlives the rooms and
+ * the shopkeepers written in it, and is there to be read the moment the
+ * character logs in.  The book itself is never shown in the character's
+ * affects, since a page of names is not a condition the character is under.
  */
 public class MakeTradeContacts extends StdSkill
 {
@@ -106,12 +106,19 @@ public class MakeTradeContacts extends StdSkill
 	protected List<String[]> contacts = new Vector<String[]>();
 
 	@Override
+	public String miscTextFormat()
+	{
+		return "(([STRING(prompt=Contact name/colh=Name)..|]|[SHOPKEEPER_TYPE(prompt=Type/colh=Type)..|]"
+			 +"|[AREA_NAME(prompt=Area/colh=Area)..|]|[ROOM_ID(prompt=Room ID/colh=Room)..;];))...";
+	}
+
+	@Override
 	public void setMiscText(final String newMiscText)
 	{
 		contacts.clear();
-		for(final String record : CMParms.parseSemicolons(newMiscText, true))
+		for(final String record : CMParms.parseSafeSemicolonList(newMiscText, true))
 		{
-			final List<String> fields = CMParms.parseAny(record, '|', true);
+			final List<String> fields = CMParms.parseAny(record, '|', false, true);
 			if(fields.size() >= 4)
 				contacts.add(new String[] { fields.get(0), fields.get(1), fields.get(2), fields.get(3) });
 		}
@@ -120,10 +127,10 @@ public class MakeTradeContacts extends StdSkill
 	@Override
 	public String text()
 	{
-		final StringBuilder text = new StringBuilder("");
+		final List<String> records = new Vector<String>();
 		for(final String[] contact : contacts)
-			text.append(contact[0]).append('|').append(contact[1]).append('|').append(contact[2]).append('|').append(contact[3]).append(';');
-		return text.toString();
+			records.add(CMParms.toSafeDelimitedListString(contact, '|'));
+		return CMParms.toSafeSemicolonListString(records);
 	}
 
 	@Override
@@ -158,7 +165,7 @@ public class MakeTradeContacts extends StdSkill
 					str.append(L("@x1) @x2, @x3, of @x4\n\r", "" + (i + 1), contact[0], contact[1], contact[2]));
 			}
 			if(str.length() == 0)
-				mob.tell((filter.length() > 0)?L("You have no trade contacts of that trade or area."):L("You have not made any trade contacts yet."));
+				mob.tell((filter.length() > 0)?L("You have no trade contacts of that type or area."):L("You have not made any trade contacts yet."));
 			else
 				mob.tell(L("Your trade contacts:\n\r@x1", str.toString()));
 			return true;
@@ -208,17 +215,32 @@ public class MakeTradeContacts extends StdSkill
 					return false;
 				}
 			}
-			String tradeStr = "";
-			if(contactM instanceof Banker)
-				tradeStr = "Banker";
-			else
-			if(contactM instanceof PostOffice)
-				tradeStr = "Post Office";
-			else
-			if(SK != null)
-				tradeStr = CMStrings.removeColors(CMLib.coffeeShops().storeKeeperString(SK.getShop(contactM), SK));
-			if(tradeStr.length() == 0)
-				tradeStr = "Shopkeeper";
+			String typeStr = "";
+			final CoffeeShop shop = (SK == null) ? null : SK.getShop(contactM);
+			if(shop != null)
+			{
+				if(shop.isSold(ShopKeeper.DEAL_ANYTHING))
+					typeStr = "*Anything*";
+				else
+				for(int d = 1; d < ShopKeeper.DEAL_DESCS.length; d++)
+				{
+					if(shop.isSold(d))
+					{
+						typeStr = CMLib.coffeeShops().localizedStoreItemTerm(d);
+						break;
+					}
+				}
+			}
+			if(typeStr.length() == 0)
+			{
+				if(contactM instanceof Banker)
+					typeStr = CMLib.coffeeShops().localizedStoreItemTerm(ShopKeeper.DEAL_BANKER);
+				else
+				if(contactM instanceof PostOffice)
+					typeStr = CMLib.coffeeShops().localizedStoreItemTerm(ShopKeeper.DEAL_POSTMAN);
+				else
+					typeStr = "Shopkeeper";
+			}
 			final Area areaA = CMLib.map().areaLocation(contactM);
 			final String areaStr = (areaA == null)?"":CMStrings.removeColors(areaA.Name());
 			if(!super.invoke(mob, commands, givenTarget, auto, asLevel))
@@ -227,7 +249,7 @@ public class MakeTradeContacts extends StdSkill
 			if(mob.location().okMessage(mob, msg))
 			{
 				mob.location().send(mob, msg);
-				bookA.contacts.add(new String[] { contactName, tradeStr, areaStr, roomID });
+				bookA.contacts.add(new String[] { contactName, typeStr, areaStr, roomID });
 			}
 			return true;
 		}
