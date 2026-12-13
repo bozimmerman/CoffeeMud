@@ -134,6 +134,7 @@ public class Barking extends StdSkill
 			if((customerM != null)
 			&&(customerM != mob)
 			&&(!barked.contains(customerM))
+			&&(!CMLib.flags().isAnimalIntelligence(customerM))
 			&&(CMLib.flags().canBeSeenBy(customerM,mob))
 			&&(CMLib.flags().canBeSeenBy(mob,customerM))
 			&&(CMLib.flags().canBeHeardSpeakingBy(mob,customerM))
