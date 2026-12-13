@@ -2,7 +2,6 @@ package com.planet_ink.coffee_mud.Abilities.Common;
 import com.planet_ink.coffee_mud.core.interfaces.*;
 import com.planet_ink.coffee_mud.core.*;
 import com.planet_ink.coffee_mud.core.collections.*;
-import com.planet_ink.coffee_mud.Abilities.Skills.StdSkill;
 import com.planet_ink.coffee_mud.Abilities.interfaces.*;
 import com.planet_ink.coffee_mud.Areas.interfaces.*;
 import com.planet_ink.coffee_mud.Behaviors.interfaces.*;
@@ -40,7 +39,7 @@ import java.util.*;
  * The recording itself takes time, so the rag only appears once the effect
  * upon the shopkeeper has ticked down to nothing.
  */
-public class GossipMongering extends StdSkill
+public class GossipMongering extends CommonSkill
 {
 	@Override
 	public String ID()
@@ -235,4 +234,5 @@ public class GossipMongering extends StdSkill
 			return beneficialVisualFizzle(mob, target, auto?"":L("<S-NAME> can't seem to get the gossip down right."));
 		return success;
 	}
+
 }

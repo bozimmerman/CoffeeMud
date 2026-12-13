@@ -3,7 +3,6 @@ import com.planet_ink.coffee_mud.core.interfaces.*;
 import com.planet_ink.coffee_mud.core.interfaces.CostDef.CostType;
 import com.planet_ink.coffee_mud.core.*;
 import com.planet_ink.coffee_mud.core.collections.*;
-import com.planet_ink.coffee_mud.Abilities.Skills.StdSkill;
 import com.planet_ink.coffee_mud.Abilities.interfaces.*;
 import com.planet_ink.coffee_mud.Areas.interfaces.*;
 import com.planet_ink.coffee_mud.Behaviors.interfaces.*;
@@ -41,7 +40,7 @@ import java.util.*;
  * after the shop has done its own business, so the price the customer is
  * quoted, and the price they are charged by the shop, are never touched.
  */
-public class Swindling extends StdSkill
+public class Swindling extends CommonSkill
 {
 	@Override
 	public String ID()
@@ -101,6 +100,13 @@ public class Swindling extends StdSkill
 		return 100;
 	}
 
+	@Override
+	public void initializeClass()
+	{
+		if(!uninvokeEmptiesV.contains(ID()))
+			uninvokeEmptiesV.add(ID());
+	}
+	
 	private static final String[]	triggerStrings	= I(new String[] { "SWINDLE" });
 
 	@Override
@@ -217,4 +223,11 @@ public class Swindling extends StdSkill
 			return beneficialVisualFizzle(mob,target,auto?"":L("<S-NAME> can't seem to pull off a good swindle."));
 		return success;
 	}
+
+	@Override
+	public boolean tick(final Tickable ticking, final int tickID)
+	{
+		return true;
+	}
+
 }

@@ -66,7 +66,8 @@ public class CommonSkill extends StdAbility
 
 	public static final Map<String, Integer[]>	resourcesMap	= new Hashtable<String, Integer[]>();
 	protected static Item						fakeFire		= null;
-	protected static final List<String>			uninvokeEmpties	= new ReadOnlyList<String>(new ArrayList<String>(0));
+	protected static final List<String>			uninvokeEmptiesV= new ArrayList<String>(0);
+	protected static final List<String>			uninvokeEmpties	= new ReadOnlyList<String>(uninvokeEmptiesV);
 
 	private static final String DEFAULT_WORKING_WORD = CMLib.lang().L("working");
 

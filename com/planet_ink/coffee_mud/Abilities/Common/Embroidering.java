@@ -56,6 +56,13 @@ public class Embroidering extends CommonSkill
 	}
 
 	@Override
+	public void initializeClass()
+	{
+		if(!uninvokeEmptiesV.contains(ID()))
+			uninvokeEmptiesV.add(ID());
+	}
+
+	@Override
 	public int classificationCode()
 	{
 		return Ability.ACODE_COMMON_SKILL|Ability.DOMAIN_CALLIGRAPHY;

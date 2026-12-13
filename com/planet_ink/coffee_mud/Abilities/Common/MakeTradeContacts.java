@@ -2,7 +2,6 @@ package com.planet_ink.coffee_mud.Abilities.Common;
 import com.planet_ink.coffee_mud.core.interfaces.*;
 import com.planet_ink.coffee_mud.core.*;
 import com.planet_ink.coffee_mud.core.collections.*;
-import com.planet_ink.coffee_mud.Abilities.Skills.StdSkill;
 import com.planet_ink.coffee_mud.Abilities.interfaces.*;
 import com.planet_ink.coffee_mud.Areas.interfaces.*;
 import com.planet_ink.coffee_mud.Behaviors.interfaces.*;
@@ -43,7 +42,7 @@ import java.util.*;
  * character logs in.  The book itself is never shown in the character's
  * affects, since a page of names is not a condition the character is under.
  */
-public class MakeTradeContacts extends StdSkill
+public class MakeTradeContacts extends CommonSkill
 {
 	@Override
 	public String ID()
@@ -124,6 +123,13 @@ public class MakeTradeContacts extends StdSkill
 		}
 	}
 
+	@Override
+	public void initializeClass()
+	{
+		if(!uninvokeEmptiesV.contains(ID()))
+			uninvokeEmptiesV.add(ID());
+	}
+	
 	@Override
 	public String text()
 	{
@@ -283,4 +289,11 @@ public class MakeTradeContacts extends StdSkill
 		}
 		return true;
 	}
+
+	@Override
+	public boolean tick(final Tickable ticking, final int tickID)
+	{
+		return true;
+	}
+
 }

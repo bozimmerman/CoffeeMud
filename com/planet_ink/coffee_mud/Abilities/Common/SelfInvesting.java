@@ -2,7 +2,6 @@ package com.planet_ink.coffee_mud.Abilities.Common;
 import com.planet_ink.coffee_mud.core.interfaces.*;
 import com.planet_ink.coffee_mud.core.*;
 import com.planet_ink.coffee_mud.core.collections.*;
-import com.planet_ink.coffee_mud.Abilities.Skills.StdSkill;
 import com.planet_ink.coffee_mud.Abilities.interfaces.*;
 import com.planet_ink.coffee_mud.Areas.interfaces.*;
 import com.planet_ink.coffee_mud.Behaviors.interfaces.*;
@@ -33,7 +32,7 @@ import java.util.*;
    See the License for the specific language governing permissions and
    limitations under the License.
 */
-public class SelfInvesting extends StdSkill
+public class SelfInvesting extends CommonSkill
 {
 	@Override
 	public String ID()
@@ -69,6 +68,13 @@ public class SelfInvesting extends StdSkill
 		return Ability.QUALITY_INDIFFERENT;
 	}
 
+	@Override
+	public void initializeClass()
+	{
+		if(!uninvokeEmptiesV.contains(ID()))
+			uninvokeEmptiesV.add(ID());
+	}
+	
 	@Override
 	protected int canAffectCode()
 	{
@@ -342,4 +348,11 @@ public class SelfInvesting extends StdSkill
 		}
 		return true;
 	}
+
+	@Override
+	public boolean tick(final Tickable ticking, final int tickID)
+	{
+		return true;
+	}
+
 }

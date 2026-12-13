@@ -2,7 +2,6 @@ package com.planet_ink.coffee_mud.Abilities.Common;
 import com.planet_ink.coffee_mud.core.interfaces.*;
 import com.planet_ink.coffee_mud.core.*;
 import com.planet_ink.coffee_mud.core.collections.*;
-import com.planet_ink.coffee_mud.Abilities.Skills.StdSkill;
 import com.planet_ink.coffee_mud.Abilities.interfaces.*;
 import com.planet_ink.coffee_mud.Areas.interfaces.*;
 import com.planet_ink.coffee_mud.Behaviors.interfaces.*;
@@ -40,21 +39,8 @@ import java.util.*;
  * the area who fails to shrug it off walks to the shop and spends the
  * allowance the advertisement provided.
  */
-public class Advertising extends StdSkill
+public class Advertising extends CommonSkill
 {
-	protected static final String[]	triggerStrings	= I(new String[] { "ADVERTISE", "ADVERTISING" });
-	protected static final String[]	FREQ_CODES		= { "HOURLY", "DAILY", "WEEKLY", "MONTHLY", "YEARLY" };
-	protected static final int[]	FREQ_SAVE_ADJ	= { 50, 10, 0, -10, -25 };
-
-	protected List<String>			channelNames	= new Vector<String>();
-	protected String				adMsg			= "";
-	protected int					freqCode		= 0;
-	protected long					freqTicks		= 0;
-	protected long					tickCounter		= 0;
-	protected int					messagesLeft	= 0;
-	protected int					messagesSent	= 0;
-	protected double				allowance		= 0.0;
-	protected final List<MOB>		shoppers		= new Vector<MOB>();
 
 	@Override
 	public String ID()
@@ -102,6 +88,27 @@ public class Advertising extends StdSkill
 		return 0;
 	}
 
+	protected static final String[]	triggerStrings	= I(new String[] { "ADVERTISE", "ADVERTISING" });
+	protected static final String[]	FREQ_CODES		= { "HOURLY", "DAILY", "WEEKLY", "MONTHLY", "YEARLY" };
+	protected static final int[]	FREQ_SAVE_ADJ	= { 50, 10, 0, -10, -25 };
+
+	protected List<String>			channelNames	= new Vector<String>();
+	protected String				adMsg			= "";
+	protected int					freqCode		= 0;
+	protected long					freqTicks		= 0;
+	protected long					tickCounter		= 0;
+	protected int					messagesLeft	= 0;
+	protected int					messagesSent	= 0;
+	protected double				allowance		= 0.0;
+	protected final List<MOB>		shoppers		= new Vector<MOB>();
+
+	@Override
+	public void initializeClass()
+	{
+		if(!uninvokeEmptiesV.contains(ID()))
+			uninvokeEmptiesV.add(ID());
+	}
+	
 	@Override
 	public String[] triggerStrings()
 	{
@@ -122,6 +129,7 @@ public class Advertising extends StdSkill
 
 	protected void attract(final MOB mob, final int channelIdx)
 	{
+		super.initializeClass();
 		final Area A = mob.location().getArea();
 		final int level = adjustedLevel(mob,0);
 		final int maxMobs = 5 + (level / 5);
@@ -367,4 +375,5 @@ public class Advertising extends StdSkill
 		if((mob != null)&&(canBeUninvoked()))
 			mob.tell(L("Your advertising campaign is over."));
 	}
+
 }
