@@ -156,6 +156,7 @@ public class Bard extends StdCharClass
 		CMLib.ableMapper().addCharAbilityMapping(ID(),7,"Song_Rage",true);
 		CMLib.ableMapper().addCharAbilityMapping(ID(),8,"Song_Mute",true);
 		CMLib.ableMapper().addCharAbilityMapping(ID(),8,"Thief_Distract",false);
+		CMLib.ableMapper().addCharAbilityMapping(ID(),8,"Skill_TradeMapping",false);
 		CMLib.ableMapper().addCharAbilityMapping(ID(),9,"Thief_Peek",false);
 		CMLib.ableMapper().addCharAbilityMapping(ID(),9,"Song_Serenity",true);
 		CMLib.ableMapper().addCharAbilityMapping(ID(),10,"Song_Revelation",true);

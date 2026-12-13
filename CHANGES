@@ -32,7 +32,8 @@
 30. Ability/Property parameters/arguments validated in CL and the MUDGrinder + new editor.
 31. Proxy server and Prop_RoomRedirect now support temp player xfers to/from diff muds on proxy.
 ... Prop_RoomRedirect supports the above proxy feature.
-32. New common skills: Make Trade Contacts, Advertising, Food Marketeering
+32. New common skills: Make Trade Contacts, Advertising, Food Marketeering, WholeSaling
+33. New common skills: Trade Mapping
 
 
 # Build 5.11.0.1 Release 10/28/2025

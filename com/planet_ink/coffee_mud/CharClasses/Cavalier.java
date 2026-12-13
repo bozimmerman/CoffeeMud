@@ -183,6 +183,7 @@ public class Cavalier extends StdCharClass
 		CMLib.ableMapper().addCharAbilityMapping(ID(),8,"Skill_Disarm",false);
 		CMLib.ableMapper().addCharAbilityMapping(ID(),8,"Fighter_Forceback",false);
 		CMLib.ableMapper().addCharAbilityMapping(ID(),8,"Fighter_RearGuard",false);
+		CMLib.ableMapper().addCharAbilityMapping(ID(),8,"Skill_TradeMapping",false);
 
 		CMLib.ableMapper().addCharAbilityMapping(ID(),9,"Skill_IndoorRiding",true);
 		CMLib.ableMapper().addCharAbilityMapping(ID(),9,"Skill_Attack2",false);

@@ -163,6 +163,7 @@ public class Scholar extends StdCharClass
 		CMLib.ableMapper().addCharAbilityMapping(ID(),7,"Druid_KnowPlants",true);
 
 		CMLib.ableMapper().addCharAbilityMapping(ID(),8,"Skill_SeaMapping",true);
+		CMLib.ableMapper().addCharAbilityMapping(ID(),8,"Skill_TradeMapping",false);
 		CMLib.ableMapper().addCharAbilityMapping(ID(),8,"Skill_DecipherScript",false);
 		CMLib.ableMapper().addCharAbilityMapping(ID(),8,"Skill_RevealText",false);
 
@@ -348,7 +349,8 @@ public class Scholar extends StdCharClass
 				&&(msg.targetMinor()==CMMsg.TYP_WROTE)
 				&&(msg.tool().ID().equals("Skill_Map")
 					||msg.tool().ID().equals("Thief_TreasureMap")
-					||msg.tool().ID().equals("Skill_SeaMapping")))
+					||msg.tool().ID().equals("Skill_SeaMapping")
+					||msg.tool().ID().equals("Skill_TradeMapping")))
 				{
 					final Map<String,Object> persMap = Resources.getPersonalMap(msg.source(), true);
 					if(persMap != null)

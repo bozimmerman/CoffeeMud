@@ -180,6 +180,7 @@ public class Reliquist extends Thief
 		CMLib.ableMapper().addCharAbilityMapping(ID(),8,"Skill_DecipherScript",false);
 		CMLib.ableMapper().addCharAbilityMapping(ID(),8,"Prayer_SenseMagic",true);
 		CMLib.ableMapper().addCharAbilityMapping(ID(),8,"Prayer_EmpowerShield",true);
+		CMLib.ableMapper().addCharAbilityMapping(ID(),8,"Skill_TradeMapping",false);
 
 		CMLib.ableMapper().addCharAbilityMapping(ID(),9,"Thief_BorrowBoon",true);
  		CMLib.ableMapper().addCharAbilityMapping(ID(),9,"Thief_RemoveTraps",false);

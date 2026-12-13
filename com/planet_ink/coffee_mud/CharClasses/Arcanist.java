@@ -120,6 +120,7 @@ public class Arcanist extends Thief
 
 		CMLib.ableMapper().addCharAbilityMapping(ID(),8,"Skill_Disarm",false);
 		CMLib.ableMapper().addCharAbilityMapping(ID(),8,"Thief_UsePoison",false);
+		CMLib.ableMapper().addCharAbilityMapping(ID(),8,"Skill_TradeMapping",false);
 
 		CMLib.ableMapper().addCharAbilityMapping(ID(),9,"Skill_Parry",true);
 		CMLib.ableMapper().addCharAbilityMapping(ID(),9,"Thief_RemoveTraps",false);

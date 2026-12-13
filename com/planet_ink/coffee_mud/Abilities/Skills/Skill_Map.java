@@ -137,6 +137,11 @@ public class Skill_Map extends StdSkill
 		return true;
 	}
 
+	protected boolean isMappableRoom(final Room R)
+	{
+		return true;
+	}
+
 	@Override
 	public void executeMsg(final Environmental myHost, final CMMsg msg)
 	{
@@ -154,6 +159,7 @@ public class Skill_Map extends StdSkill
 				&&(msg.targetMinor()==CMMsg.TYP_ENTER)
 				&&(msg.target() instanceof Room)
 				&&(CMLib.flags().canBeSeenBy(msg.target(),mob))
+				&&(isMappableRoom((Room)msg.target()))
 				&&(!roomsMappedAlready.contains(msg.target()))
 				&&(!CMath.bset(((Room)msg.target()).phyStats().sensesMask(),PhyStats.SENSE_ROOMUNMAPPABLE)))
 				{
@@ -274,6 +280,7 @@ public class Skill_Map extends StdSkill
 				map=item;
 				final Room firstRoom=getCurrentRoom(mob);
 				if((firstRoom!=null)
+				&&(isMappableRoom(firstRoom))
 				&&(!CMath.bset(firstRoom.phyStats().sensesMask(),PhyStats.SENSE_ROOMUNMAPPABLE)))
 				{
 					final String firstRoomID=CMLib.map().getExtendedRoomID(firstRoom);
