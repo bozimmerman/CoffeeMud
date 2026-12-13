@@ -176,6 +176,7 @@ public class Gypsy extends Thief
 		CMLib.ableMapper().addCharAbilityMapping(ID(),6,"Thief_Pick",false);
 		CMLib.ableMapper().addCharAbilityMapping(ID(),6,"Skill_Dodge",false);
 		CMLib.ableMapper().addCharAbilityMapping(ID(),6,"Chant_RefreshRunes",true);
+		CMLib.ableMapper().addCharAbilityMapping(ID(),6,"FoodMarketeering",false);
 
 		CMLib.ableMapper().addCharAbilityMapping(ID(),7,"Thief_Peek",true);
 		CMLib.ableMapper().addCharAbilityMapping(ID(),7,"Skill_Chantcraft",true);

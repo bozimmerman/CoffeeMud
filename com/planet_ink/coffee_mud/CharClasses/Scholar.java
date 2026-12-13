@@ -156,6 +156,7 @@ public class Scholar extends StdCharClass
 
 		CMLib.ableMapper().addCharAbilityMapping(ID(),6,"Titling",true);
 		CMLib.ableMapper().addCharAbilityMapping(ID(),6,"Skill_MorseCode",true);
+		CMLib.ableMapper().addCharAbilityMapping(ID(),6,"FoodMarketeering",false);
 
 		CMLib.ableMapper().addCharAbilityMapping(ID(),7,"BookEditing",true);
 		CMLib.ableMapper().addCharAbilityMapping(ID(),7,"Skill_IdentifyPoison",false);

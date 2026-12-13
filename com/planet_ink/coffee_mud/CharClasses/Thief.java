@@ -155,6 +155,7 @@ public class Thief extends StdCharClass
 
 		CMLib.ableMapper().addCharAbilityMapping(ID(),6,"Thief_Pick",false);
 		CMLib.ableMapper().addCharAbilityMapping(ID(),6,"Skill_Dodge",false);
+		CMLib.ableMapper().addCharAbilityMapping(ID(),6,"FoodMarketeering",false);
 
 		CMLib.ableMapper().addCharAbilityMapping(ID(),7,"Thief_Peek",true);
 		CMLib.ableMapper().addCharAbilityMapping(ID(),7,"Thief_UsePoison",false);

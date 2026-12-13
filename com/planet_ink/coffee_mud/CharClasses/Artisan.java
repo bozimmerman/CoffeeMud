@@ -155,6 +155,7 @@ public class Artisan extends StdCharClass
 		CMLib.ableMapper().addCharAbilityMapping(ID(),1,"Skill_Write",false);
 
 		CMLib.ableMapper().addCharAbilityMapping(ID(),1,"Foraging",false,"+WIS 9");
+		CMLib.ableMapper().addCharAbilityMapping(ID(),1,"FoodMarketeering",false,new XVector<String>("Foraging"));
 		CMLib.ableMapper().addCharAbilityMapping(ID(),1,"Drilling",false,"+INT 9");
 		CMLib.ableMapper().addCharAbilityMapping(ID(),1,"Hunting",false,"+DEX 9");
 		CMLib.ableMapper().addCharAbilityMapping(ID(),1,"Butchering",false,"+INT 9");

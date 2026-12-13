@@ -159,6 +159,7 @@ public class Prancer extends StdCharClass
 		CMLib.ableMapper().addCharAbilityMapping(ID(),5,"Dance_Grass",true);
 
 		CMLib.ableMapper().addCharAbilityMapping(ID(),6,"Dance_Clog",true);
+		CMLib.ableMapper().addCharAbilityMapping(ID(),6,"FoodMarketeering",false);
 
 		CMLib.ableMapper().addCharAbilityMapping(ID(),7,"Thief_Distract",false);
 		CMLib.ableMapper().addCharAbilityMapping(ID(),7,"Dance_Capoeira",true);

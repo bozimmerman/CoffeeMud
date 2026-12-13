@@ -156,6 +156,7 @@ public class Gaoler extends StdCharClass
 
 		CMLib.ableMapper().addCharAbilityMapping(ID(),6,"Carpentry",false);
 		CMLib.ableMapper().addCharAbilityMapping(ID(),6,"BlackMarketeering",false);
+		CMLib.ableMapper().addCharAbilityMapping(ID(),6,"FoodMarketeering",false);
 
 		CMLib.ableMapper().addCharAbilityMapping(ID(),7,"Tattooing",true);
 

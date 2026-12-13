@@ -162,6 +162,7 @@ public class Minstrel extends StdCharClass
 		CMLib.ableMapper().addCharAbilityMapping(ID(),6,"Play_Guitars",false);
 		CMLib.ableMapper().addCharAbilityMapping(ID(),6,"Play_LoveSong",true);
 		CMLib.ableMapper().addCharAbilityMapping(ID(),6,"Song_Armor",false);
+		CMLib.ableMapper().addCharAbilityMapping(ID(),6,"FoodMarketeering",false);
 
 		CMLib.ableMapper().addCharAbilityMapping(ID(),7,"Play_Clarinets",false);
 		CMLib.ableMapper().addCharAbilityMapping(ID(),7,"Play_Carol",true);

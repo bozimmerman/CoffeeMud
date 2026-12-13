@@ -165,6 +165,7 @@ public class Jester extends StdCharClass
 		CMLib.ableMapper().addCharAbilityMapping(ID(),6,"Skill_Struggle",false);
 		CMLib.ableMapper().addCharAbilityMapping(ID(),6,"Thief_MinorTrap",false);
 		CMLib.ableMapper().addCharAbilityMapping(ID(),6,"Song_Detection",true);
+		CMLib.ableMapper().addCharAbilityMapping(ID(),6,"FoodMarketeering",false);
 
 		CMLib.ableMapper().addCharAbilityMapping(ID(),7,"Skill_Dodge",false);
 		CMLib.ableMapper().addCharAbilityMapping(ID(),7,"Spell_Prestidigitation",false);

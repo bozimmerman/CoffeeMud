@@ -149,6 +149,7 @@ public class Charlatan extends StdCharClass
 
 		CMLib.ableMapper().addCharAbilityMapping(ID(),6,"Skill_Songcraft",true);
 		CMLib.ableMapper().addCharAbilityMapping(ID(),6,"Spell_ReadMagic",false);
+		CMLib.ableMapper().addCharAbilityMapping(ID(),6,"FoodMarketeering",false);
 
 		CMLib.ableMapper().addCharAbilityMapping(ID(),7,"Skill_Imitation",true);
 		CMLib.ableMapper().addCharAbilityMapping(ID(),7,"Skill_CastBlocking",false);
