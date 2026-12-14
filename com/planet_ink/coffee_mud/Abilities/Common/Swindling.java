@@ -227,6 +227,8 @@ public class Swindling extends CommonSkill
 	@Override
 	public boolean tick(final Tickable ticking, final int tickID)
 	{
+		if(super.amDestroyed||super.unInvoked)
+			return false;
 		return true;
 	}
 

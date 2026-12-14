@@ -132,6 +132,7 @@ public class Merchant extends CommonSkill implements ShopKeeper
 	protected String				itemZapperMask		= "";
 	protected final Set<ViewType>	viewTypes			= new XHashSet<ViewType>(ViewType.BASIC);
 	protected Pair<Long,TimePeriod> budget				= new Pair<Long,TimePeriod>(Long.valueOf(100000), TimePeriod.DAY);
+	protected int					activeSinceMonth	= -1;
 
 	public Merchant()
 	{
@@ -139,6 +140,23 @@ public class Merchant extends CommonSkill implements ShopKeeper
 		displayText="";
 
 		isAutoInvoked();
+	}
+
+	/**
+	 * Returns the number of mud months the shop this merchant runs has been active.
+	 *
+	 * @param mob the merchant whose shop this is
+	 * @return the number of mud months this shop has been in business
+	 */
+	public int getMonthsActive(final MOB mob)
+	{
+		final TimeClock C = ((mob == null) ? CMLib.time().globalClock() : CMLib.time().homeClock(mob));
+		if(C == null)
+			return 0;
+		final int nowMonth = (C.getYear() * 12) + C.getMonth();
+		if(activeSinceMonth < 0)
+			activeSinceMonth = nowMonth;
+		return nowMonth - activeSinceMonth;
 	}
 
 	@Override
@@ -411,6 +429,8 @@ public class Merchant extends CommonSkill implements ShopKeeper
 	@Override
 	public boolean tick(final Tickable ticking, final int tickID)
 	{
+		if(super.amDestroyed||super.unInvoked)
+			return false;
 		if((unInvoked)&&(canBeUninvoked())) // override all normal common skill behavior!!
 			return false;
 		return true;
