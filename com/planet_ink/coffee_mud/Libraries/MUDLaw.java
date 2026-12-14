@@ -456,15 +456,36 @@ public class MUDLaw extends StdLibrary implements LegalLibrary
 		return false;
 	}
 
+	protected boolean doesHaveTenantPrivilegesWith(final MOB mob, final PrivateProperty record)
+	{
+		if((record==null)||(mob==null)||(!(record instanceof LandTitle)))
+			return false;
+		final LandTitle L = (LandTitle)record;
+		final Collection<String> C=L.getTenants();
+		if(C.size()==0)
+			return false;
+		if(C.contains(mob.Name()))
+			return true;
+		if(mob.isMarriedToLiege() && C.contains(mob.getLiegeID()))
+			return true;
+		for(final String name : C)
+		{
+			final Pair<Clan,Integer> clanRole=mob.getClanRole(name);
+			if(clanRole != null)
+				return true;
+		}
+		return false;
+	}
+	
 	@Override
 	public boolean doesHaveWeakPrivilegesWith(final MOB mob, final PrivateProperty record)
 	{
 		if((record==null)||(mob==null))
-			return false;
+			return doesHaveTenantPrivilegesWith(mob, record);
 		if(record.getOwnerName()==null)
-			return false;
+			return doesHaveTenantPrivilegesWith(mob, record);
 		if(record.getOwnerName().length()==0)
-			return false;
+			return doesHaveTenantPrivilegesWith(mob, record);
 		if(record.getOwnerName().equals(mob.Name()))
 			return true;
 		if((record.getOwnerName().equals(mob.getLiegeID())&&(mob.isMarriedToLiege())))
@@ -472,7 +493,7 @@ public class MUDLaw extends StdLibrary implements LegalLibrary
 		final Pair<Clan,Integer> clanRole=mob.getClanRole(record.getOwnerName());
 		if(clanRole != null)
 			return true;
-		return false;
+		return doesHaveTenantPrivilegesWith(mob, record);
 	}
 
 	@Override

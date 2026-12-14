@@ -54,6 +54,7 @@ public class Prop_AreaForSale extends Property implements LandTitle
 
 	// room -> int[0] (last # items), int[1] (days since last item change)
 	protected Map<Room, int[]> lastItemNums = new Hashtable<Room, int[]>();
+	protected Map<String,Expirable> tenants = new SHashtable<String,Expirable>();
 
 	@Override
 	public String accountForYourself()
@@ -374,6 +375,28 @@ public class Prop_AreaForSale extends Property implements LandTitle
 	public Room getAConnectedPropertyRoom()
 	{
 		return getATitledRoom();
+	}
+
+	@Override
+	public Collection<String> getTenants()
+	{
+		for(final String key : tenants.keySet())
+		{
+			final Expirable X = tenants.get(key);
+			if((X!=null)&&(X.isExpired()))
+				tenants.remove(key);
+		}
+		return tenants.keySet();
+	}
+
+	@Override
+	public void addTenant(String name, Expirable expires)
+	{
+		if((name != null)&&(name.length()>0))
+		{
+			final Expirable X = (expires == null) ? Expirable.NEVER_EXPIRES : expires;
+			tenants.put(name, X);
+		}
 	}
 
 	@Override

@@ -112,49 +112,50 @@ public class ExpireHashMap<K,J> implements Map<K, J>
 	 * Converter from Entry&lt;K,Pair&lt;J,Long&gt;&gt; to Entry&lt;K,J&gt;
 	 */
 	protected Converter<Entry<K,Pair<J,Long>>, Entry<K,J>> entryConverter =
-			new Converter<Entry<K,Pair<J,Long>>, Entry<K,J>>()
-	{
-				@Override
-				public Entry<K, J> convert(final Entry<K, Pair<J, Long>> obj)
+		new Converter<Entry<K,Pair<J,Long>>, Entry<K,J>>()
+		{
+			@Override
+			public Entry<K, J> convert(final Entry<K, Pair<J, Long>> obj)
+			{
+				return new Entry<K, J>()
 				{
-					return new Entry<K, J>()
+					final K key = obj.getKey();
+					final J val = obj.getValue().first;
+					@Override
+					public K getKey()
 					{
-						final K key = obj.getKey();
-						final J val = obj.getValue().first;
-						@Override
-						public K getKey()
-						{
-							return key;
-						}
-
-						@Override
-						public J getValue()
-						{
-							return val;
-						}
-
-						@Override
-						public J setValue(final J value)
-						{
-							final J oldVal = get(key);
-							put(key, value);
-							return oldVal;
-						}
-					};
-				}
+						return key;
+					}
+	
+					@Override
+					public J getValue()
+					{
+						return val;
+					}
+	
+					@Override
+					public J setValue(final J value)
+					{
+						final J oldVal = get(key);
+						put(key, value);
+						return oldVal;
+					}
+				};
+			}
 	};
 
 	/**
 	 * Converter from Pair&lt;J,Long&gt; to J
 	 */
 	protected Converter<Pair<J,Long>, J> pairConverter =
-			new Converter<Pair<J,Long>, J>() {
-				@Override
-				public J convert(final Pair<J, Long> obj)
-				{
-					return obj.first;
-				}
-	};
+		new Converter<Pair<J,Long>, J>() 
+		{
+			@Override
+			public J convert(final Pair<J, Long> obj)
+			{
+				return obj.first;
+			}
+		};
 
 	@Override
 	public J remove(final Object o)

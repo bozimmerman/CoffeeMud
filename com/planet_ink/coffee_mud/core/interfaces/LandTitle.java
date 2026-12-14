@@ -15,7 +15,9 @@ import com.planet_ink.coffee_mud.Locales.interfaces.*;
 import com.planet_ink.coffee_mud.MOBS.interfaces.*;
 import com.planet_ink.coffee_mud.Races.interfaces.*;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /*
@@ -92,6 +94,27 @@ public interface LandTitle extends PrivateProperty, Environmental
 	 */
 	public Room getATitledRoom();
 
+	/**
+	 * Returns the collection of player names that, while NOT owners, will have privileges
+	 * associated with the room covered by this title, until they expire.
+	 * This is not presently persisted to the DB, and so is runtime only.
+	 * @see LandTitle#addTenant(String, Expirable)
+	 * 
+	 * @return a collection of names to optional expiration
+	 */
+	public Collection<String> getTenants();
+
+	/**
+	 * Add a new temporary/expiring tenant to the title, which will have temporary
+	 * privileges similar to owner for a time.
+	 * This is not presently persisted to the DB, and so is runtime only.
+	 * @see LandTitle#getTenants()
+	 * 
+	 * @param name the name of the tenant
+	 * @param expires an expirable class to check when it expires
+	 */
+	public void addTenant(final String name, final Expirable expires);
+	
 	/**
 	 * The size of the complete set of room objects that are tied together by one or more titles.
 	 * Includes uncached rooms, as this method helps enforce room limits.

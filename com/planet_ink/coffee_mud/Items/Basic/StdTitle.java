@@ -196,6 +196,24 @@ public class StdTitle extends StdItem implements LandTitle
 	}
 
 	@Override
+	public Collection<String> getTenants()
+	{
+		final LandTitle A=fetchALandTitle();
+		if(A==null)
+			return new ArrayList<String>(0);
+		return A.getTenants();
+	}
+
+	@Override
+	public void addTenant(String name, Expirable expires)
+	{
+		final LandTitle A=fetchALandTitle();
+		if(A==null)
+			return;
+		A.addTenant(name, expires);
+	}
+
+	@Override
 	public String getUniqueLotID()
 	{
 		final LandTitle A=fetchALandTitle();

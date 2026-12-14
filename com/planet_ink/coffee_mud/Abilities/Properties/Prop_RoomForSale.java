@@ -59,6 +59,8 @@ public class Prop_RoomForSale extends Property implements LandTitle
 	protected int		daysWithNoChange= 0;
 	protected boolean	scheduleReset	= false;
 
+	protected Map<String,Expirable> tenants = new SHashtable<String,Expirable>();
+
 	@Override
 	protected int canAffectCode()
 	{
@@ -186,6 +188,28 @@ public class Prop_RoomForSale extends Property implements LandTitle
 		if((owner.length()==0)&&(getOwnerName().length()>0))
 			scheduleReset=true;
 		saveData(owner, getPrice(), rentalProperty(), backTaxes(), gridLayout(), allowTheft());
+	}
+
+	@Override
+	public Collection<String> getTenants()
+	{
+		for(final String key : tenants.keySet())
+		{
+			final Expirable X = tenants.get(key);
+			if((X!=null)&&(X.isExpired()))
+				tenants.remove(key);
+		}
+		return tenants.keySet();
+	}
+
+	@Override
+	public void addTenant(String name, Expirable expires)
+	{
+		if((name != null)&&(name.length()>0))
+		{
+			final Expirable X = (expires == null) ? Expirable.NEVER_EXPIRES : expires;
+			tenants.put(name, X);
+		}
 	}
 
 	@Override
