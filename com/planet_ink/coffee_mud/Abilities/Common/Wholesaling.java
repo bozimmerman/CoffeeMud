@@ -1,5 +1,6 @@
 package com.planet_ink.coffee_mud.Abilities.Common;
 import com.planet_ink.coffee_mud.core.interfaces.*;
+import com.planet_ink.coffee_mud.core.interfaces.CostDef.CostType;
 import com.planet_ink.coffee_mud.Libraries.interfaces.ShoppingLibrary.BuySellFlag;
 import com.planet_ink.coffee_mud.core.*;
 import com.planet_ink.coffee_mud.core.collections.*;
@@ -40,6 +41,8 @@ import java.util.*;
  * outright, so this is what lets the whole lot move.  The shopkeeper pays no more
  * than half of what the lot is worth, and stocks the goods unpackaged, so a
  * package of twelve knives becomes one knife with twelve available.
+ * Payment is no more than half of what each item would fetch if sold
+ * on its own, times the number of items in the lot.
  */
 public class Wholesaling extends CommonSkill
 {
@@ -166,7 +169,14 @@ public class Wholesaling extends CommonSkill
 		}
 		final MOB shopM = (shopkeeper instanceof MOB) ? (MOB)shopkeeper : mob;
 		final double budgetD = CMLib.beanCounter().getTotalAbsoluteValue(shopM, CMLib.beanCounter().getCurrency(shopM));
-		if(!CMLib.coffeeShops().pawnEvaluation(shopM, mob, lotI, SK, budgetD, budgetD * 100, BuySellFlag.RETAIL))
+		final Environmental evalI;
+		if((lotI instanceof AutoBundler)
+		&&(!(lotI instanceof PackagedItems))
+		&&(!(lotI instanceof RawMaterial)))
+			evalI = (Item)lotI.copyOf();
+		else
+			evalI = lotI;
+		if(!CMLib.coffeeShops().pawnEvaluation(shopM, mob, evalI, SK, budgetD, budgetD * 100, BuySellFlag.RETAIL))
 			return false;
 
 		if(!super.invoke(mob, commands, givenTarget, auto, asLevel))
@@ -180,7 +190,56 @@ public class Wholesaling extends CommonSkill
 			if(mob.location().okMessage(mob, msg))
 			{
 				mob.location().send(mob, msg);
-				CMLib.coffeeShops().transactPawn(shopM, mob, SK, lotI, SK.getShop(mob), BuySellFlag.RETAIL);
+				final Environmental lotPricingI;
+				if((lotI instanceof AutoBundler)
+				&&(!(lotI instanceof PackagedItems))
+				&&(!(lotI instanceof RawMaterial)))
+					lotPricingI = (Item)lotI.copyOf();
+				else
+					lotPricingI = lotI;
+				final Cost lotCost = CMLib.coffeeShops().pawningPrice(shopM, mob, lotPricingI, SK);
+				final double lotOfferD = ((lotCost != null)&&(lotCost.type() == CostType.GOLD)) ? lotCost.priceD() : 0.0;
+				final Item unitPricingI;
+				if(lotI instanceof PackagedItems)
+					unitPricingI = wareI;
+				else
+				{
+					unitPricingI = (Item)wareI.copyOf();
+					if(unitPricingI instanceof RawMaterial)
+					{
+						unitPricingI.basePhyStats().setWeight(1);
+						unitPricingI.phyStats().setWeight(1);
+						final int bv = unitPricingI.baseGoldValue();
+						if(bv > count)
+							unitPricingI.setBaseValue((int)Math.round(bv / (double)count));
+						else
+						if(bv > 0)
+							unitPricingI.setBaseValue(1);
+					}
+					else
+					if(unitPricingI instanceof AutoBundler)
+						((AutoBundler)unitPricingI).setBundleSize(1);
+				}
+				final Cost unitCost = CMLib.coffeeShops().pawningPrice(shopM, mob, unitPricingI, SK);
+				final double unitOfferD = ((unitCost != null)&&(unitCost.type() == CostType.GOLD)) ? unitCost.priceD() : 0.0;
+				final double payD = Math.min(lotOfferD, CMath.mul(unitOfferD, count / 2.0));
+				final String currency = CMLib.beanCounter().getCurrency(shopM);
+				if(!(shopM instanceof ShopKeeper))
+					CMLib.beanCounter().subtractMoney(shopM, currency, payD);
+				CMLib.beanCounter().giveSomeoneMoney(shopM, mob, currency, payD);
+				mob.recoverPhyStats();
+				mob.tell(L("@x1 pays you @x2 for @x3.", shopM.name(), CMLib.beanCounter().nameCurrencyShort(shopM, payD), lotI.name()));
+				final Item stockI = (lotI instanceof PackagedItems) ? wareI : lotI;
+				final int stockN = (lotI instanceof PackagedItems) ? count : 1;
+				lotI.unWear();
+				lotI.removeFromOwnerContainer();
+				if(stockI instanceof Physical)
+				{
+					final Ability privateEffect = ((Physical)stockI).fetchEffect("Prop_PrivateProperty");
+					if(privateEffect != null)
+						((Physical)stockI).delEffect(privateEffect);
+				}
+				SK.getShop(mob).addStoreInventory(stockI, stockN, -1);
 			}
 		}
 		else
