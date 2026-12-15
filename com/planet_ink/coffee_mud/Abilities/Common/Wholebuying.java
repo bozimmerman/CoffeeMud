@@ -111,7 +111,7 @@ public class Wholebuying extends Merchant
 	}
 
 	protected boolean	open		= false;
-	protected int		minQuantity	= 2;
+	protected int		minQuantity	= 20;
 
 	@Override
 	public String miscTextFormat()
@@ -392,9 +392,9 @@ public class Wholebuying extends Merchant
 				return false;
 			}
 			newMin = CMath.s_int(commands.get(1));
-			if(newMin < 1)
+			if(newMin < 20)
 			{
-				commonFaiL(mob, commands, "'@x1' is not a valid lot size.", commands.get(1));
+				commonFaiL(mob, commands, "'@x1' is not a valid lot size.  It must be at least 20.", commands.get(1));
 				return false;
 			}
 			action = Action.SETMIN;
