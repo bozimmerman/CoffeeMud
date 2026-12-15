@@ -43,4 +43,22 @@ public interface InnKey extends DoorKey
 	 * @param sk the shopkeeper to return this key to.
 	 */
 	public void hangOnRack(ShopKeeper sk);
+
+	/**
+	 * Returns the room id this key rents, if any.
+	 * @return the room id this key rents, or empty string
+	 */
+	public String getRoomID();
+
+	/**
+	 * Sets the room id this key rents.
+	 * @param roomID the room id this key rents
+	 */
+	public void setRoomID(String roomID);
+
+	/**
+	 * Returns the shopkeeper that owns this inn key.
+	 * @return the shopkeeper that owns this inn key
+	 */
+	public ShopKeeper getInnkeeper();
 }

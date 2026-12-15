@@ -42,6 +42,82 @@ public class StdInnKey extends StdKey implements InnKey
 
 	public ShopKeeper myShopkeeper=null;
 
+	protected static final String	ROOM_SEPARATOR	= "\n";
+
+	@Override
+	public String getKey()
+	{
+		String key=super.getKey();
+		if(key==null)
+			return "";
+		if(key.startsWith("-"))
+			key=key.substring(1);
+		final int x=key.indexOf(ROOM_SEPARATOR);
+		if(x>=0)
+			key=key.substring(x+ROOM_SEPARATOR.length());
+		return key;
+	}
+
+	@Override
+	public void setKey(final String keyName)
+	{
+		final String roomID=getRoomID();
+		if(roomID.length()>0)
+			super.miscText=roomID+ROOM_SEPARATOR+((keyName==null)?"":keyName);
+		else
+			super.miscText=keyName;
+	}
+
+	@Override
+	public String getRoomID()
+	{
+		String text=super.getKey();
+		if(text==null)
+			return "";
+		if(text.startsWith("-"))
+			text=text.substring(1);
+		final int x=text.indexOf(ROOM_SEPARATOR);
+		if(x>=0)
+			return text.substring(0,x);
+		return "";
+	}
+
+	@Override
+	public void setRoomID(final String roomID)
+	{
+		final String key=getKey();
+		if((roomID==null)||(roomID.length()==0))
+			super.miscText=key;
+		else
+			super.miscText=roomID+ROOM_SEPARATOR+key;
+	}
+
+	@Override
+	public ShopKeeper getInnkeeper()
+	{
+		return myShopkeeper;
+	}
+
+	protected boolean isMyShopkeeper(final Environmental E)
+	{
+		if(E==null)
+			return false;
+		if(E==myShopkeeper)
+			return true;
+		if(myShopkeeper instanceof Ability)
+		{
+			final String id=((Ability)myShopkeeper).ID();
+			if(E instanceof MOB)
+			{
+				final Ability A=((MOB)E).fetchEffect(id);
+				return (A!=null)&&(A.ID().equals(id));
+			}
+			if(E instanceof Ability)
+				return ((Ability)E).ID().equals(id);
+		}
+		return false;
+	}
+
 	public StdInnKey()
 	{
 		super();
@@ -83,16 +159,19 @@ public class StdInnKey extends StdKey implements InnKey
 		if(myShopkeeper==null)
 		{
 			myShopkeeper=SK;
-			int y=0;
-			for(final Iterator<Environmental> i=SK.getShop().getStoreInventory();i.hasNext();)
+			if(getRoomID().length()==0)
 			{
-				final Environmental E=i.next();
-				if(E instanceof InnKey)
-					y++;
+				int y=0;
+				for(final Iterator<Environmental> i=SK.getShop().getStoreInventory();i.hasNext();)
+				{
+					final Environmental E=i.next();
+					if(E instanceof InnKey)
+						y++;
+				}
+				setName("key to room "+(y+1));
+				setDescription("The key goes to room "+(y+1)+", but will expire soon, so you better use it quickly! Give the key to your innkeeper, "+SK.name()+", when you leave.");
+				setMiscText("INN"+(y+1));
 			}
-			setName("key to room "+(y+1));
-			setDescription("The key goes to room "+(y+1)+", but will expire soon, so you better use it quickly! Give the key to your innkeeper, "+SK.name()+", when you leave.");
-			setMiscText("INN"+(y+1));
 		}
 	}
 
@@ -103,7 +182,7 @@ public class StdInnKey extends StdKey implements InnKey
 		if(((msg.targetMinor()==CMMsg.TYP_GIVE)
 		||(msg.targetMinor()==CMMsg.TYP_SELL))
 		&&(myShopkeeper!=null)
-		&&(msg.target()==myShopkeeper)
+		&&(isMyShopkeeper(msg.target()))
 		&&(msg.tool()==this))
 		{
 			CMLib.threads().deleteTick(this,Tickable.TICKID_ITEM_BOUNCEBACK);
@@ -131,7 +210,7 @@ public class StdInnKey extends StdKey implements InnKey
 		else
 		if((msg.sourceMinor()==CMMsg.TYP_GET)
 		&&(myShopkeeper!=null)
-		&&(msg.tool()==myShopkeeper)
+		&&(isMyShopkeeper(msg.tool()))
 		&&(msg.target()==this))
 			CMLib.threads().startTickDown(this,Tickable.TICKID_ITEM_BOUNCEBACK,CMProps.getIntVar(CMProps.Int.TICKSPERMUDDAY));
 		else
@@ -142,7 +221,13 @@ public class StdInnKey extends StdKey implements InnKey
 		&&(((Room)msg.target()).getArea()!=msg.source().location().getArea())
 		&&(super.miscText!=null))
 		{
-			final Area shopArea=CMLib.map().areaLocation(myShopkeeper);
+			Area shopArea=CMLib.map().areaLocation(myShopkeeper);
+			if((shopArea==null)&&(getRoomID().length()>0))
+			{
+				final Room targetRoom=CMLib.map().getRoom(getRoomID());
+				if(targetRoom!=null)
+					shopArea=targetRoom.getArea();
+			}
 			if((shopArea==((Room)msg.target()).getArea())||(shopArea==null))
 			{
 				if(super.miscText.startsWith("-"))

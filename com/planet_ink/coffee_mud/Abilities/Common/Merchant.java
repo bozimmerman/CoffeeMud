@@ -815,9 +815,16 @@ public class Merchant extends CommonSkill implements ShopKeeper
 		}
 	}
 
+	protected boolean skipMerchantInvoke()
+	{
+		return false;
+	}
+
 	@Override
 	public boolean invoke(final MOB mob, final List<String> commands, final Physical givenTarget, final boolean auto, final int asLevel)
 	{
+		if(skipMerchantInvoke())
+			return super.invoke(mob, commands, givenTarget, auto, asLevel);
 		makeActive(mob);
 		if(commands.size()==0)
 		{
