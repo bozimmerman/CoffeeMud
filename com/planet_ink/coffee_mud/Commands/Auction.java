@@ -274,6 +274,11 @@ public class Auction extends Channel implements Tickable
 		}
 		else
 		{
+			if(getLiveData().getAuctioningMob()==mob)
+			{
+				mob.tell(L("You cannot bid on your own live auction."));
+				return false;
+			}
 			if(getLiveData().getAuctionState()>0)
 				setLiveAuctionState(STATE_RUNOUT);
 			String sb="";

@@ -160,8 +160,8 @@ public class Monger extends StdCharClass
 		CMLib.ableMapper().addCharAbilityMapping(ID(),10,"Skill_TradeCharting",true);
 		CMLib.ableMapper().addCharAbilityMapping(ID(),10,"Wholebuying",false);
 //		CMLib.ableMapper().addCharAbilityMapping(ID(),11,"Mongership3",false);
-//		CMLib.ableMapper().addCharAbilityMapping(ID(),11,"Auctioneering",true);
-//		CMLib.ableMapper().addCharAbilityMapping(ID(),11,"Lore",false);
+		CMLib.ableMapper().addCharAbilityMapping(ID(),11,"Auctioneering",true);
+		CMLib.ableMapper().addCharAbilityMapping(ID(),11,"Thief_Lore",false);
 		CMLib.ableMapper().addCharAbilityMapping(ID(),12,"CargoLoading",true);
 		CMLib.ableMapper().addCharAbilityMapping(ID(),12,"Skill_CaravanTravel",true);
 //		CMLib.ableMapper().addCharAbilityMapping(ID(),12,"InsiderTrading",false);
@@ -169,7 +169,7 @@ public class Monger extends StdCharClass
 //		CMLib.ableMapper().addCharAbilityMapping(ID(),13,"FencingLoot",false);
 //		CMLib.ableMapper().addCharAbilityMapping(ID(),14,"Rentaling",true);
 //		CMLib.ableMapper().addCharAbilityMapping(ID(),14,"WordOfMouth",false);
-//		CMLib.ableMapper().addCharAbilityMapping(ID(),15,"Siegecrafting",false);
+		CMLib.ableMapper().addCharAbilityMapping(ID(),15,"Siegecraft",false);
 //		CMLib.ableMapper().addCharAbilityMapping(ID(),15,"Mongership4",false);
 //		CMLib.ableMapper().addCharAbilityMapping(ID(),15,"Exporting",true);
 //		CMLib.ableMapper().addCharAbilityMapping(ID(),16,"Incorporating",true);
@@ -179,11 +179,11 @@ public class Monger extends StdCharClass
 //		CMLib.ableMapper().addCharAbilityMapping(ID(),18,"MailCarrying",true);
 //		CMLib.ableMapper().addCharAbilityMapping(ID(),18,"TradeEmbargo",false);
 //		CMLib.ableMapper().addCharAbilityMapping(ID(),19,"Mongership5",false);
-//		CMLib.ableMapper().addCharAbilityMapping(ID(),19,"CaravanBuilding",false);
+		CMLib.ableMapper().addCharAbilityMapping(ID(),19,"CaravanBuilding",false);
 //		CMLib.ableMapper().addCharAbilityMapping(ID(),20,"Bankrupting",true);
-//		CMLib.ableMapper().addCharAbilityMapping(ID(),20,"Branding",false);
+		CMLib.ableMapper().addCharAbilityMapping(ID(),20,"Branding",false);
 //		CMLib.ableMapper().addCharAbilityMapping(ID(),21,"Dealership3",false);
-//		CMLib.ableMapper().addCharAbilityMapping(ID(),21,"CaravanTactics",true);
+		CMLib.ableMapper().addCharAbilityMapping(ID(),21,"Fighter_CaravanTactics",true);
 //		CMLib.ableMapper().addCharAbilityMapping(ID(),22,"LandLording",true);
 //		CMLib.ableMapper().addCharAbilityMapping(ID(),22,"Monopolizing",false);
 //		CMLib.ableMapper().addCharAbilityMapping(ID(),23,"Mongership6",false);

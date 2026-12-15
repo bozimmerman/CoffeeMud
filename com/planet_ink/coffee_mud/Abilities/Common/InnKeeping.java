@@ -213,7 +213,36 @@ public class InnKeeping extends Merchant
 	@Override
 	public String text()
 	{
-		final StringBuilder str = new StringBuilder(super.text());
+		final String rawShop = super.text();
+		final StringBuilder shopXml = new StringBuilder();
+		int pos = 0;
+		while(pos < rawShop.length())
+		{
+			final int invStart = rawShop.indexOf("<INV>", pos);
+			if(invStart < 0)
+			{
+				shopXml.append(rawShop.substring(pos));
+				break;
+			}
+			final int invEnd = rawShop.indexOf("</INV>", invStart);
+			if(invEnd < 0)
+			{
+				shopXml.append(rawShop.substring(pos));
+				break;
+			}
+			shopXml.append(rawShop.substring(pos, invStart));
+			String block = rawShop.substring(invStart, invEnd + 6);
+			if(block.indexOf("<ICLASS>StdInnKey</ICLASS>") >= 0)
+			{
+				final int numStart = block.indexOf("<INUM>");
+				final int numEnd = block.indexOf("</INUM>", numStart);
+				if((numStart >= 0)&&(numEnd > numStart))
+					block = block.substring(0, numStart) + "<INUM>1</INUM>" + block.substring(numEnd + 7);
+			}
+			shopXml.append(block);
+			pos = invEnd + 6;
+		}
+		final StringBuilder str = new StringBuilder(shopXml.toString());
 		final Map<String, InnLease> map = getLeases();
 		str.append("<ILEASES>");
 		for(final Map.Entry<String, InnLease> entry : map.entrySet())
