@@ -172,7 +172,7 @@ public class Babysitting extends CommonSkill implements RecipeDriven
 	@Override
 	public String getRecipeFormat()
 	{
-		return "ITEM_NAME\tITEM_LEEL\tZAPPERMASK";
+		return "ITEM_NAME\tITEM_LEVEL\tZAPPERMASK";
 	}
 
 	@Override
