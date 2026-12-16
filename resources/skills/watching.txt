@@ -1,0 +1,8 @@
+# Watching types for the Babysitting skill.
+# Format: name<TAB>rank<TAB>zappermask
+Mounts	0	-CLASSTYPE +com.planet_ink.coffee_mud.MOBS.interfaces.MOB -PLAYER -CLASSTYPE +Rideable -IFSTAT +RIDEBASIS=LAND-BASED +RIDEBASIS=AIR-FLYING +RIDEBASIS=WATER-BASED
+Wagons	1	-CLASSTYPE +Rideable -IFSTAT +RIDEBASIS=WAGON
+Babies	2	-CLASSTYPE +CagedAnimal -EFFECTS +Age -IFSTAT +ABILITY|=1
+Children	3	-CLASSTYPE +com.planet_ink.coffee_mud.MOBS.interfaces.MOB -EFFECTS +Age -IFSTAT +AGECAT<=2
+Followers	4	-CLASSTYPE +com.planet_ink.coffee_mud.MOBS.interfaces.MOB -PLAYER +IFSTAT +RIDEBASIS=LAND-BASED +RIDEBASIS=AIR-FLYING +RIDEBASIS=WATER-BASED +EFFECTS -Age +OR -CLASSTYPE +com.planet_ink.coffee_mud.MOBS.interfaces.MOB -PLAYER +IFSTAT +RIDEBASIS=LAND-BASED +RIDEBASIS=AIR-FLYING +RIDEBASIS=WATER-BASED -IFSTAT +AGECAT>=3
+Boats	5	-CLASSTYPE +com.planet_ink.coffee_mud.Items.interfaces.Item -CLASSTYPE +Rideable -IFSTAT +RIDEBASIS=WATER-BASED
