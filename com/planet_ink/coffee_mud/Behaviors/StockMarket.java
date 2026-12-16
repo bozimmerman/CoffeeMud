@@ -312,6 +312,7 @@ public class StockMarket extends StdBehavior
 		ASTROLOGICAL_INFLUENCES,
 		RACIAL_BOONS,
 		AREA_EVENTS,
+		INSIDER_TRADING,
 		OWNER_DISCOUNT
 		;
 		public int rolls(final int num)
@@ -2318,5 +2319,154 @@ public class StockMarket extends StdBehavior
 		default:
 			break;
 		}
+	}
+	
+	@Override
+	public String getStat(final String code)
+	{
+		if(code != null)
+		{
+			final String trimmed = code.trim();
+			final String upper = trimmed.toUpperCase();
+			if(upper.equals("PLAYINFLU") || upper.startsWith("PLAYINFLU "))
+			{
+				final String areaName = upper.equals("PLAYINFLU") ? "" : trimmed.substring(10).trim();
+				configure();
+				boolean allowed = false;
+				if(host != null)
+				{
+					if(areaName.length() == 0)
+					{
+						for(final MarketConf conf : configs)
+						{
+							if(conf.playerInfluence)
+							{
+								allowed = true;
+								break;
+							}
+						}
+					}
+					else
+					{
+						final Area A = CMLib.map().getArea(areaName);
+						final Map<String, StockDef> map = getHostStocksMap();
+						synchronized(map)
+						{
+							for(final MarketConf conf : configs)
+							{
+								if(!conf.playerInfluence)
+									continue;
+								if((A != null) && conf.groupAreas && conf.isApplicableArea(A))
+								{
+									allowed = true;
+									break;
+								}
+								for(final StockDef def : map.values())
+								{
+									if(areaName.equalsIgnoreCase(def.area))
+									{
+										allowed = true;
+										break;
+									}
+								}
+								if(allowed)
+									break;
+							}
+						}
+					}
+				}
+				return allowed ? "true" : "false";
+			}
+			if(upper.equals("STOCKS") || upper.startsWith("STOCKS "))
+			{
+				final String areaName = upper.equals("STOCKS") ? "" : trimmed.substring(7).trim();
+				configure();
+				if(host == null)
+					return "";
+				final Area A = (areaName.length() == 0) ? null : CMLib.map().getArea(areaName);
+				final StringBuilder str = new StringBuilder("");
+				final Map<String, StockDef> map = getHostStocksMap();
+				synchronized(map)
+				{
+					for(final StockDef def : map.values())
+					{
+						if(def.bankruptUntil != null)
+							continue;
+						if(areaName.length() > 0)
+						{
+							boolean allowed = false;
+							for(final MarketConf conf : configs)
+							{
+								if(!conf.playerInfluence)
+									continue;
+								if(areaName.equalsIgnoreCase(def.area)
+								||((A != null) && conf.groupAreas && conf.isApplicableArea(A)))
+								{
+									allowed = true;
+									break;
+								}
+							}
+							if(!allowed)
+								continue;
+						}
+						if(str.length() > 0)
+							str.append('\n');
+						final String key = def.name().replace('\t',' ').replace('\r',' ').replace('\n',' ');
+						final String friendly = (def.name == null) ? "" : def.name.replace('\t',' ').replace('\r',' ').replace('\n',' ');
+						final String stockArea = (def.area == null) ? "" : def.area.replace('\t',' ').replace('\r',' ').replace('\n',' ');
+						str.append(key).append('\t').append(friendly).append('\t').append(stockArea);
+					}
+				}
+				return str.toString();
+			}
+		}
+		return super.getStat(code);
+	}
+
+	@Override
+	public void setStat(final String code, final String val)
+	{
+		if((code != null) && (code.trim().equalsIgnoreCase("INFLUENCE")))
+		{
+			if(val == null)
+				return;
+			final List<String> parts = CMParms.parseTabs(val, false);
+			if(parts.size() < 4)
+				return;
+			configure();
+			if(host == null)
+				return;
+			final String areaName = parts.get(0).trim();
+			final String stockKey = parts.get(1).trim();
+			final InfluDir dir = (InfluDir)CMath.s_valueOf(InfluDir.class, parts.get(2).trim().toUpperCase());
+			final int amt = CMath.s_int(parts.get(3).trim());
+			if((stockKey.length() == 0) || (dir == null) || (amt <= 0))
+				return;
+			final Area A = (areaName.length() == 0) ? null : CMLib.map().getArea(areaName);
+			final Map<String, StockDef> map = getHostStocksMap();
+			synchronized(map)
+			{
+				final StockDef def = map.get(stockKey);
+				if((def == null) || (def.bankruptUntil != null))
+					return;
+				boolean allowed = false;
+				for(final MarketConf conf : configs)
+				{
+					if(!conf.playerInfluence)
+						continue;
+					if(areaName.equalsIgnoreCase(def.area)
+					||((A != null) && conf.groupAreas && conf.isApplicableArea(A)))
+					{
+						allowed = true;
+						break;
+					}
+				}
+				if(!allowed)
+					return;
+				def.addInfluence(InfluCat.INSIDER_TRADING, dir, amt);
+			}
+			return;
+		}
+		super.setStat(code, val);
 	}
 }
