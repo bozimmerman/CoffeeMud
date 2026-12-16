@@ -172,7 +172,7 @@ public class Babysitting extends CommonSkill implements RecipeDriven
 	@Override
 	public String getRecipeFormat()
 	{
-		return "WATCH_TYPE\tDIVERSIFYING_RANK\tZAPPERMASK";
+		return "ITEM_NAME\tITEM_LEEL\tZAPPERMASK";
 	}
 
 	@Override
@@ -330,7 +330,7 @@ public class Babysitting extends CommonSkill implements RecipeDriven
 			return false;
 		if(P instanceof MOB)
 			return ((MOB)P).location() == R;
-		return R.isHere(P) || ((P instanceof Item)&&watcherM.isMine((Item)P));
+		return R.isHere(P) || ((P instanceof Item)&&watcherM.isMine(P));
 	}
 
 	protected boolean returnWatchedItem(final MOB watcherM, final Item I, final String ownerName, final boolean notify)
@@ -463,7 +463,7 @@ public class Babysitting extends CommonSkill implements RecipeDriven
 				owed = Math.round(owed * 100.0) / 100.0;
 				if((feeD > 0.0)&&(maxTotal > 0.0)&&(owed >= maxTotal))
 				{
-					if((P instanceof Item)&&watcherM.isMine((Item)P))
+					if((P instanceof Item)&&watcherM.isMine(P))
 					{
 						final Item I = (Item)P;
 						I.unWear();
@@ -494,7 +494,7 @@ public class Babysitting extends CommonSkill implements RecipeDriven
 				{
 					if(owed <= 0.0)
 					{
-						if((P instanceof Item)&&watcherM.isMine((Item)P))
+						if((P instanceof Item)&&watcherM.isMine(P))
 							returnWatchedItem(watcherM, (Item)P, we.ownerName, false);
 						watched.remove(P);
 						ownerM.tell(L("You collect your @x1 from @x2. There is no charge.", P.name(), watcherM.name()));
@@ -507,7 +507,7 @@ public class Babysitting extends CommonSkill implements RecipeDriven
 						CMLib.commands().postSay(watcherM, ownerM, L("That will be @x1 for watching your @x2.", priceStr, P.name()), true, false);
 						CMLib.beanCounter().subtractMoney(ownerM, currency, owed);
 						CMLib.beanCounter().giveSomeoneMoney(watcherM, currency, owed);
-						if((P instanceof Item)&&watcherM.isMine((Item)P))
+						if((P instanceof Item)&&watcherM.isMine(P))
 							returnWatchedItem(watcherM, (Item)P, we.ownerName, false);
 						watched.remove(P);
 						ownerM.tell(L("You pay @x1 @x2 for watching your @x3.", watcherM.name(), priceStr, P.name()));
@@ -632,7 +632,7 @@ public class Babysitting extends CommonSkill implements RecipeDriven
 			final MOB watcherM = (MOB)affected;
 			for(final WatchEntry we : new ArrayList<WatchEntry>(watched.values()))
 			{
-				if((we.target instanceof Item)&&watcherM.isMine((Item)we.target))
+				if((we.target instanceof Item)&&watcherM.isMine(we.target))
 					returnWatchedItem(watcherM, (Item)we.target, we.ownerName, false);
 			}
 		}
@@ -697,14 +697,18 @@ public class Babysitting extends CommonSkill implements RecipeDriven
 			case CMMsg.TYP_ORDER:
 			case CMMsg.TYP_CAST_SPELL:
 			case CMMsg.TYP_THROW:
-				if(msg.source() == watcherM)
-					msg.source().tell(L("You cannot take @x1 while you are watching it.", watchedTarget.name()));
-				else
-				if(msg.source().Name().equalsIgnoreCase(watchedEntry.ownerName))
-					msg.source().tell(L("You must settle the watching fee with @x1 before taking @x2.", watcherM.name(), watchedTarget.name()));
-				else
-					msg.source().tell(L("@x1 is under the watchful eye of @x2.", watchedTarget.name(), watcherM.name()));
-				return false;
+				if(watchedTarget!=null)
+				{
+					if(msg.source() == watcherM)
+						msg.source().tell(L("You cannot take @x1 while you are watching it.", watchedTarget.name()));
+					else
+					if(msg.source().Name().equalsIgnoreCase(watchedEntry.ownerName))
+						msg.source().tell(L("You must settle the watching fee with @x1 before taking @x2.", watcherM.name(), watchedTarget.name()));
+					else
+						msg.source().tell(L("@x1 is under the watchful eye of @x2.", watchedTarget.name(), watcherM.name()));
+					return false;
+				}
+				break;
 			default:
 				break;
 			}
@@ -720,7 +724,7 @@ public class Babysitting extends CommonSkill implements RecipeDriven
 		if(msg.targetMinor() == CMMsg.TYP_LEAVE)
 		{
 			final PhysicalAgent carried = (msg.source() instanceof PhysicalAgent)
-				? watchedTargetIn((PhysicalAgent)msg.source()) : null;
+				? watchedTargetIn(msg.source()) : null;
 			if(carried != null)
 			{
 				if((msg.tool() instanceof Ability)
