@@ -390,7 +390,7 @@ public class InnKeeping extends Merchant
 					msg.source().tell(L("That room is no longer available for rent."));
 					return false;
 				}
-				if(!canLeaseTo(K, (MOB)msg.source()))
+				if(!canLeaseTo(K, msg.source()))
 				{
 					msg.source().tell(L("That room is already rented to someone else."));
 					return false;
@@ -414,7 +414,7 @@ public class InnKeeping extends Merchant
 			final InnKey K = (InnKey)msg.target();
 			if((K.getRoomID().length() > 0)&&isMyKey(K))
 			{
-				final MOB renter = (MOB)msg.source();
+				final MOB renter = msg.source();
 				if((renter != null)&&(renter != merchantM))
 				{
 					final String roomID = K.getRoomID();
@@ -431,12 +431,18 @@ public class InnKeeping extends Merchant
 						final long now = System.currentTimeMillis();
 						final InnLease oldLease = getLeases().get(roomID);
 						final long baseTime = ((oldLease != null)&&(!oldLease.isExpired())&&(oldLease.tenantName.equalsIgnoreCase(renter.Name()))) ? oldLease.expiresAt : now;
-						final InnLease lease = new InnLease(renter.Name(), K.getKey(), baseTime + duration, T, merchantM.Name(), roomID);
-						T.addTenant(renter.Name(), lease);
-						getLeases().put(roomID, lease);
-						renter.tell(L("You have rented @x1 for @x2.", R.displayText(renter), timeRemaining(lease.remainingMillis())));
-						if(merchantM != renter)
-							merchantM.tell(L("@x1 has rented @x2.", renter.Name(), R.displayText(merchantM)));
+						if(T!=null)
+						{
+							final InnLease lease = new InnLease(renter.Name(), K.getKey(), baseTime + duration, T, merchantM.Name(), roomID);
+							T.addTenant(renter.Name(), lease);
+							getLeases().put(roomID, lease);
+							if(R!=null)
+							{
+								renter.tell(L("You have rented @x1 for @x2.", R.displayText(renter), timeRemaining(lease.remainingMillis())));
+								if(merchantM != renter)
+									merchantM.tell(L("@x1 has rented @x2.", renter.Name(), R.displayText(merchantM)));
+							}
+						}
 					}
 				}
 			}
@@ -451,7 +457,7 @@ public class InnKeeping extends Merchant
 			final InnKey K = (InnKey)msg.tool();
 			if(K.getRoomID().length() > 0)
 			{
-				final MOB renter = (MOB)msg.source();
+				final MOB renter = msg.source();
 				boolean another = false;
 				for(int i = 0; i < renter.numItems(); i++)
 				{
@@ -724,7 +730,7 @@ public class InnKeeping extends Merchant
 		if(action == Action.OPEN)
 			msg = CMClass.getMsg(mob, mob, this, auto ? CMMsg.MASK_ALWAYS : CMMsg.MSG_HANDS, auto ? "" : L("<S-NAME> open(s) <S-HIS-HER> inn for business."));
 		else
-		if(action == Action.LIST)
+		if((action == Action.LIST)&&(rentalKey!=null))
 			msg = CMClass.getMsg(mob, mob, this, auto ? CMMsg.MASK_ALWAYS : CMMsg.MSG_HANDS, auto ? "" : L("<S-NAME> put(s) @x1 up for rent for @x2.", rentalKey.keyName, CMLib.beanCounter().nameCurrencyShort(mob, rentalKey.priceD)));
 		else
 			msg = CMClass.getMsg(mob, mob, this, auto ? CMMsg.MASK_ALWAYS : CMMsg.MSG_HANDS, auto ? "" : L("<S-NAME> remove(s) @x1 from <S-HIS-HER> inn.", removeName));
@@ -752,7 +758,7 @@ public class InnKeeping extends Merchant
 					commonTelL(mob, "You open your inn for business.");
 				}
 				else
-				if(action == Action.LIST)
+				if((action == Action.LIST)&&(rentalKey!=null))
 				{
 					final Item newKey = CMClass.getItem("StdInnKey");
 					newKey.setName(rentalKey.keyI.name());
@@ -770,14 +776,15 @@ public class InnKeeping extends Merchant
 					((DoorKey)newKey).setKey(rentalKey.keyCode);
 					((InnKey)newKey).setRoomID(rentalKey.roomID);
 					newKey.recoverPhyStats();
-					IE.getShop().addStoreInventory(newKey, 1, -1);
+					if(IE!=null)
+						IE.getShop().addStoreInventory(newKey, 1, -1);
 					commonTelL(mob, "You are now renting '@x1' for @x2.", newKey.name(), CMLib.beanCounter().nameCurrencyShort(mob, rentalKey.priceD));
 				}
 				else
 				{
-					Environmental E = IE.getShop().removeStock(removeName, mob);
+					Environmental E = (IE!=null)?IE.getShop().removeStock(removeName, mob):null;
 					String removedName = removeName;
-					while(E != null)
+					while((E != null)&&(IE!=null))
 					{
 						removedName = E.name();
 						if(E instanceof Item)
