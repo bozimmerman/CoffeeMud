@@ -165,7 +165,7 @@ public class Monger extends StdCharClass
 		CMLib.ableMapper().addCharAbilityMapping(ID(),12,"CargoLoading",true);
 		CMLib.ableMapper().addCharAbilityMapping(ID(),12,"Skill_CaravanTravel",true);
 		CMLib.ableMapper().addCharAbilityMapping(ID(),12,"InsiderTrading",false);
-//		CMLib.ableMapper().addCharAbilityMapping(ID(),13,"Dealing",true);
+		CMLib.ableMapper().addCharAbilityMapping(ID(),13,"Dealing",true);
 //		CMLib.ableMapper().addCharAbilityMapping(ID(),13,"FencingLoot",false);
 //		CMLib.ableMapper().addCharAbilityMapping(ID(),14,"Rentaling",true);
 //		CMLib.ableMapper().addCharAbilityMapping(ID(),14,"WordOfMouth",false);

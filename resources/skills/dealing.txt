@@ -1,0 +1,70 @@
+# Dealership<TAB>Level<TAB>XLevel<TAB>Zappermask
+Junk Dealer	1	0	-CLASSTYPE +Item
+Armor Dealer	1	0	-CLASSTYPE +Armor
+Armor Dealer	6	0	-CLASSTYPE +Armor -MATERIAL +CLOTH
+Armor Dealer	11	0	-CLASSTYPE +Armor -MATERIAL +LEATHER
+Armor Dealer	16	0	-CLASSTYPE +Armor -MATERIAL +METAL
+Armor Dealer	21	0	-CLASSTYPE +Ring
+Armor Dealer	21	0	-CLASSTYPE +Armor -MATERIAL +PRECIOUS
+Armor Dealer	26	0	-CLASSTYPE +Armor -MATERIAL +VEGETATION
+Armor Dealer	1	1	-CLASSTYPE +Armor +Ring -WORNON +TORSO +BODY
+Armor Dealer	1	2	-CLASSTYPE +Armor +Ring -WORNON +LEGS +EARS
+Armor Dealer	1	3	-CLASSTYPE +Armor +Ring -WORNON +ARMS +FINGER
+Armor Dealer	1	4	-CLASSTYPE +Armor +Ring -WORNON +HEAD +NECK
+Armor Dealer	1	5	-CLASSTYPE +Armor +Ring -WORNON +FEET +BACK
+Armor Dealer	1	6	-CLASSTYPE +Armor +Ring -WORNON +WRIST
+Armor Dealer	1	7	-CLASSTYPE +Armor +Ring -WORNON +HANDS +MOUTH
+Armor Dealer	1	8	-CLASSTYPE +Armor +Ring -WORNON +WAIST
+Armor Dealer	1	9	-CLASSTYPE +Armor +Ring -WORNON +HELD +WIELD
+Armor Dealer	1	10	-CLASSTYPE +Armor +Ring -WORNON +"FLOATING NEARBY"
+Weapon Dealer	1	0	-CLASSTYPE +Weapon
+Weapon Dealer	4	0	-CLASSTYPE +Weapon -WEAPONCLASS +SWORD
+Weapon Dealer	7	0	-CLASSTYPE +Weapon -WEAPONCLASS +BLUNT
+Weapon Dealer	10	0	-CLASSTYPE +Weapon -WEAPONCLASS +AXE
+Weapon Dealer	13	0	-CLASSTYPE +Weapon -WEAPONCLASS +RANGED
+Weapon Dealer	16	0	-CLASSTYPE +Weapon -WEAPONCLASS +EDGED
+Weapon Dealer	19	0	-CLASSTYPE +Weapon -WEAPONCLASS +HAMMER
+Weapon Dealer	22	0	-CLASSTYPE +Weapon -WEAPONCLASS +POLEARM
+Weapon Dealer	25	0	-CLASSTYPE +Weapon -WEAPONCLASS +FLAILED
+Weapon Dealer	1	1	-CLASSTYPE +Weapon -MATERIAL +METAL
+Weapon Dealer	1	2	-CLASSTYPE +Weapon -MATERIAL +WOODEN
+Weapon Dealer	1	3	-CLASSTYPE +Weapon -RESOURCES +BONE
+Weapon Dealer	1	5	-CLASSTYPE +Weapon -MATERIAL +ROCK
+Weapon Dealer	1	7	-CLASSTYPE +Weapon -WEAPONCLASS +DAGGER +STAFF +RANGED +THROWN
+Weapon Dealer	1	8	-CLASSTYPE +Weapon -MATERIAL +GLASS
+Weapon Dealer	1	9	-CLASSTYPE +Weapon -MATERIAL +PRECIOUS
+Weapon Dealer	1	10	-CLASSTYPE +Weapon -RESOURCES +MITHRIL +ADAMANTITE
+Magic Dealer	1	0	-CLASSTYPE +MiscMagic
+Magic Dealer	6	0	-CLASSTYPE +Wand
+Magic Dealer	11	0	-CLASSTYPE +Scroll
+Magic Dealer	16	0	-CLASSTYPE +Potion
+Magic Dealer	21	0	-CLASSTYPE +Armor -ABILITY 1
+Magic Dealer	26	0	-CLASSTYPE +Weapon -ABILITY 1
+Pet Dealer	1	0	-CLASSTYPE +Mob -PLAYER -RACECAT +ANIMAL +FELINE +FISH +VEGETATION
+Pet Dealer	10	0	-CLASSTYPE +Mob -PLAYER -RACECAT +CANINE +CRUSTACEAN +PRIMATE +BOVINE
+Pet Dealer	19	0	-CLASSTYPE +Mob -PLAYER -RACECAT +RODENT +AMPHIBIAN +INSECT
+Pet Dealer	28	0	-CLASSTYPE +Mob -PLAYER -RACECAT +EQUINE +OPHIDIAN +ARACHNID
+Pet Dealer	37	0	-CLASSTYPE +Mob -PLAYER -RACECAT +REPTILE +MUSTELID +AVIAN
+Pet Dealer	46	0	-CLASSTYPE +Mob -PLAYER -RACECAT +PORCINE +"SEA MAMMAL" +PACHYDERM
+Pet Dealer	55	0	-CLASSTYPE +Mob -PLAYER -RACECAT +OVINE +INSECT +PTEROPINE +URSINE
+Pet Dealer	64	0	-CLASSTYPE +Mob -PLAYER -RACECAT +"METAL GOLEM" +SLIME +"STONE GOLEM" +UNDEAD +UNIQUE +"WOOD GOLEM"
+Pet Dealer	73	0	-CLASSTYPE +Mob -PLAYER -RACECAT +DWARF +ELF +"FAIRY-KIN" +DRAGON +"GIANT-KIN" +GNOME +GOBLINOID +HALFLING +HUMANOID +ILLITHID
+Pet Dealer	82	0	-CLASSTYPE +Mob -PLAYER -RACECAT +ELEMENTAL +CELESTIAL +DEMON +DEVIL +MEPHIT
+Transport Dealer	1	0	-JAVACLASS +GenRideable +HorseCart
+Transport Dealer	16	0	-CLASSTYPE +Boat +GenBoat
+Transport Dealer	31	0	-CLASSTYPE +GenCaravan
+Transport Dealer	46	0	-CLASSTYPE +GenSailingShip
+Transport Dealer	62	0	-CLASSTYPE +GenBalloon
+Transport Dealer	76	0	-CLASSTYPE +GenAirShip
+Book Dealer	1	0	-CLASSTYPE +Book
+Furniture Dealer	1	0	-CLASSTYPE +GenFurniture
+Furniture Dealer	5	0	-CLASSTYPE +GenBed +Bed
+Furniture Dealer	15	0	-CLASSTYPE +GenStove +GenBurnOven
+Furniture Dealer	20	0	-CLASSTYPE +GenTub +StdTub
+Furniture Dealer	1	1	-CLASSTYPE +GenTable
+Furniture Dealer	1	2	-CLASSTYPE +GenMirror
+Furniture Dealer	1	3	-CLASSTYPE +GenChair +Chair
+Furniture Dealer	1	4	-CLASSTYPE +GenContainer
+Furniture Dealer	1	5	-CLASSTYPE +LockableContainer +CloseableContainer
+Furniture Dealer	1	6	-CLASSTYPE +LargeChest +SmallChest
+Furniture Dealer	1	7	-CLASSTYPE +NeedleChest +TrappedChest
